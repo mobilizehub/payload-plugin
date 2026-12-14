@@ -15,6 +15,7 @@ export const generateEmailsCollection = (emailsConfig: MobilizehubPluginConfig) 
         position: 'sidebar',
         readOnly: true,
       },
+      label: 'Provider ID',
     },
     {
       name: 'idempotencyKey',
@@ -92,6 +93,7 @@ export const generateEmailsCollection = (emailsConfig: MobilizehubPluginConfig) 
               position: 'sidebar',
               readOnly: true,
             },
+            label: 'Letter submission',
             relationTo: getCollectionSlugs(emailsConfig).letterSubmissions,
           } satisfies Field,
         ]),
@@ -129,6 +131,7 @@ export const generateEmailsCollection = (emailsConfig: MobilizehubPluginConfig) 
       admin: {
         readOnly: true,
       },
+      label: 'Reply to',
     },
     {
       name: 'activity',

@@ -39,7 +39,7 @@ export const createAutoresponseFields = ({
       name: 'fromName',
       type: 'text',
       defaultValue: ({ req }) => email(req).defaultFromName || '',
-      label: 'Name',
+      label: 'From name',
       required: true,
     },
     {
@@ -50,12 +50,13 @@ export const createAutoresponseFields = ({
         readOnly: true,
       },
       defaultValue: ({ req }) => email(req).defaultFromAddress || '',
-      label: 'Address',
+      label: 'From address',
       required: true,
     },
     {
       name: 'replyTo',
       type: 'text',
+      label: 'Reply to',
       localized: true,
     },
     {
@@ -66,6 +67,7 @@ export const createAutoresponseFields = ({
     {
       name: 'previewText',
       type: 'text',
+      label: 'Preview text',
       localized: true,
     },
     {

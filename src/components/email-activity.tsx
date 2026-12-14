@@ -213,7 +213,7 @@ export const EmailActivityField = ({ data }: { data: Record<string, unknown> }) 
   return (
     <div style={{ paddingTop: '1rem' }}>
       <div style={{ marginBottom: '1.5rem' }}>
-        <p>Email Events</p>
+        <p>Email events</p>
       </div>
       {(!activity || activity.length === 0) && (
         <div>

@@ -65,7 +65,7 @@ export const SendTestBroadcastDrawer: React.FC<TestBroadcastDrawerProps> = ({
         {buttonLabel}
       </Button>
 
-      <Drawer slug={drawerSlug} title="Send Test">
+      <Drawer slug={drawerSlug} title="Send test">
         <form className="form" noValidate onSubmit={handleSendTest}>
           <div className="render-fields">
             {error && (
@@ -120,7 +120,7 @@ export const SendTestBroadcastDrawer: React.FC<TestBroadcastDrawerProps> = ({
               type="submit"
             >
               <span className="btn__content">
-                <span className="btn__label">{isLoading ? 'Sending...' : 'Send Test'}</span>
+                <span className="btn__label">{isLoading ? 'Sending...' : 'Send test'}</span>
               </span>
             </button>
           </div>

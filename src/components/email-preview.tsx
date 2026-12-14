@@ -17,7 +17,7 @@ export const EmailPreviewField: React.FC = () => {
         }}
       >
         <label className="field-label" htmlFor="email-preview">
-          Email Preview <span className="required">*</span>
+          Email preview <span className="required">*</span>
         </label>
         <div className="field-type__wrap">
           <input id="email-preview" type="hidden" />
@@ -30,7 +30,7 @@ export const EmailPreviewField: React.FC = () => {
               minHeight: '400px',
               width: '100%',
             }}
-            title="Email Preview"
+            title="Email preview"
           >
             No email content available
           </div>
@@ -47,7 +47,7 @@ export const EmailPreviewField: React.FC = () => {
       }}
     >
       <label className="field-label" htmlFor="email-preview">
-        Email Preview <span className="required">*</span>
+        Email preview <span className="required">*</span>
       </label>
       <div className="field-type__wrap">
         <input id="email-preview" type="hidden" />
@@ -62,7 +62,7 @@ export const EmailPreviewField: React.FC = () => {
             height: '100vh',
             width: '100%',
           }}
-          title="Email Preview"
+          title="Email preview"
         />
       </div>
     </div>

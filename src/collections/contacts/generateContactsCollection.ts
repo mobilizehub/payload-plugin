@@ -66,20 +66,23 @@ export const generateContactsCollection = (
             {
               name: 'firstName',
               type: 'text',
+              label: 'First name',
             },
             {
               name: 'lastName',
               type: 'text',
+              label: 'Last name',
             },
             {
               name: 'mobileNumber',
               type: 'text',
+              label: 'Mobile number',
             },
             {
               name: 'mobileOptIn',
               type: 'checkbox',
               defaultValue: false,
-              label: 'Receive sms',
+              label: 'Receive SMS',
             },
           ],
           label: 'Details',
@@ -119,6 +122,7 @@ export const generateContactsCollection = (
                 description: 'Form submissions made by this contact',
               },
               collection: getCollectionSlugs(contactsConfig).formSubmissions,
+              label: 'Form submissions',
               on: 'contact',
             },
           ],

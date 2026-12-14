@@ -46,8 +46,8 @@ describe('createContentCollection', () => {
     expect(named(collection.fields)).toEqual(['name', 'status', 'slug', 'publishedAt', 'author'])
   })
 
-  it('puts status, slug, publishedAt and sidebarFields in the sidebar', () => {
-    for (const name of ['status', 'slug', 'publishedAt', 'author']) {
+  it('puts name, status, slug, publishedAt and sidebarFields in the sidebar', () => {
+    for (const name of ['name', 'status', 'slug', 'publishedAt', 'author']) {
       const field = fieldNamed(collection.fields, name)
       expect(field && 'admin' in field ? field.admin?.position : undefined).toBe('sidebar')
     }

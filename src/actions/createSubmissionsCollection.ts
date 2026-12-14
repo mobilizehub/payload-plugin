@@ -78,6 +78,7 @@ export const createSubmissionsCollection = ({
         position: 'sidebar',
         readOnly: true,
       },
+      label: 'Created at',
     },
     ...extraFields,
     {
