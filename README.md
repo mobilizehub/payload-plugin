@@ -73,12 +73,15 @@ render: ({ html, previewText }) =>
 git clone https://github.com/mobilizehub/payload-plugin.git
 cd payload-plugin
 
+# Use the pinned Node version (24.22.3)
+nvm use
+
 # Install dependencies
 pnpm install
 
 # Create environment file
 cp dev/.env.example dev/.env
-# Edit dev/.env with your configuration
+# Edit dev/.env: set PAYLOAD_SECRET, DEFAULT_FROM_ADDRESS and DEFAULT_FROM_NAME
 
 # Start development server
 pnpm dev
@@ -106,9 +109,41 @@ pnpm build
 
 ## Requirements
 
-- Node.js: `^18.20.2 || >=20.9.0`
-- Payload CMS: `^3.68.5`
-- pnpm: `^9 || ^10`
+The plugin targets **Payload 4**. For Payload 3, use the last 0.14.x release.
+
+| Dependency                     | Version                   | Notes                                                                                   |
+| ------------------------------ | ------------------------- | --------------------------------------------------------------------------------------- |
+| `payload`                      | `^4.0.0-beta.14`          | Peer dependency.                                                                        |
+| Node.js                        | `^24.22.3 \|\| >=26.13.1` | Payload 4's minimum.                                                                    |
+| `@payloadcms/richtext-lexical` | Same version as `payload` | Broadcast and autoresponse content is Lexical rich text, converted to HTML for sending. |
+| `@payloadcms/ui`               | Same version as `payload` | Used by the plugin's admin components. Installed with `@payloadcms/next`.               |
+| `next`                         | `>=16.4.5 <17`            | Required by Payload 4's admin.                                                          |
+| `react`, `react-dom`           | `^19.3.1`                 | Required by Payload 4.                                                                  |
+| `typescript`                   | `>=6.0.3`                 | If you use TypeScript. Payload 4's generated types need 6.0.3 or later.                 |
+
+Install the Payload packages at matching versions, since every `@payloadcms/*` package pins its
+`payload` version exactly:
+
+```bash
+pnpm add payload@4.0.0-beta.14 @payloadcms/next@4.0.0-beta.14 @payloadcms/richtext-lexical@4.0.0-beta.14 @payloadcms/ui@4.0.0-beta.14
+```
+
+The plugin's own runtime dependencies, `zod` and `i18n-iso-countries`, install with it.
+
+### Upgrading from Payload 3
+
+Follow Payload's "3.0 to 4.0" migration guide in its documentation. On an existing SQL database, run
+its predefined array and block row-ID migration before the ordinary schema migration. The plugin's collections use blocks (contact fields) and arrays (email activity), so this
+applies to every site that uses the plugin.
+
+### Development
+
+Working on the plugin itself needs:
+
+- Node.js 24.22.3, pinned in `.nvmrc`. Run `nvm use` in the repo.
+- pnpm `^9 || ^10`.
+- A `dev/.env` (see [Setup](#setup)). `PAYLOAD_SECRET` signs unsubscribe tokens, and the dev seed
+  needs `DEFAULT_FROM_ADDRESS` and `DEFAULT_FROM_NAME` to create its sample broadcast.
 
 ## Contributing
 
