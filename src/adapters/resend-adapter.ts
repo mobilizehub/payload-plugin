@@ -2,7 +2,12 @@ import type { Payload, PayloadRequest } from 'payload'
 
 import crypto from 'crypto'
 
-import type { EmailActivityType, EmailAdapter, EmailMessage, WebhookResult } from '../types/index.js'
+import type {
+  EmailActivityType,
+  EmailAdapter,
+  EmailMessage,
+  WebhookResult,
+} from '../types/index.js'
 
 import { ErrorCodes } from '../utils/api-response.js'
 import { formatFromAddress } from '../utils/email.js'
@@ -209,12 +214,14 @@ async function verifyWebhookSignature(
 }
 
 async function findEmailByProviderId(
-  payload: Payload,
+  req: PayloadRequest,
   providerId: string,
 ): Promise<{ activity?: unknown[]; id: number | string } | null> {
-  const result = await payload.find({
+  const result = await req.payload.find({
     collection: 'emails',
     limit: 1,
+    overrideAccess: true,
+    req,
     where: {
       providerId: { equals: providerId },
     },
@@ -248,7 +255,7 @@ const SINGLE_OCCURRENCE_ACTIVITY = new Set<EmailActivityType>([
  * @returns whether the entry was added
  */
 async function addEmailActivity(
-  payload: Payload,
+  req: PayloadRequest,
   emailId: number | string,
   currentActivity: undefined | unknown[],
   activityType: EmailActivityType,
@@ -270,19 +277,21 @@ async function addEmailActivity(
     },
   ]
 
-  await payload.update({
+  await req.payload.update({
     id: emailId,
     collection: 'emails',
     data: {
       activity: updatedActivity,
     },
+    overrideAccess: true,
+    req,
   })
 
   return true
 }
 
 async function handleWebhookEvent(
-  payload: Payload,
+  req: PayloadRequest,
   eventType: string,
   emailProviderId: string,
   logger: Payload['logger'],
@@ -294,16 +303,14 @@ async function handleWebhookEvent(
     return
   }
 
-  const email = await findEmailByProviderId(payload, emailProviderId)
+  const email = await findEmailByProviderId(req, emailProviderId)
 
   if (!email) {
     // The send task writes providerId only after the provider has accepted the
     // message, so an event can arrive before the row it needs to match against
     // exists. Asking for redelivery gives that write time to land; without it a
     // webhook-only event like 'delivered' would be lost for good.
-    logger.warn(
-      `No email record found for provider ID: ${emailProviderId} - requesting redelivery`,
-    )
+    logger.warn(`No email record found for provider ID: ${emailProviderId} - requesting redelivery`)
     return {
       code: ErrorCodes.NOT_FOUND,
       message: `No email record found for provider ID: ${emailProviderId}`,
@@ -311,7 +318,7 @@ async function handleWebhookEvent(
     }
   }
 
-  const recorded = await addEmailActivity(payload, email.id, email.activity, activityType)
+  const recorded = await addEmailActivity(req, email.id, email.activity, activityType)
 
   if (!recorded) {
     logger.info(`Email ${activityType} already recorded: ${emailProviderId}`)
@@ -394,7 +401,7 @@ export const resendAdapter = (opts: ResendAdapterOptions): EmailAdapter => {
           return
         }
 
-        return await handleWebhookEvent(payload, webhookPayload.type, emailProviderId, logger)
+        return await handleWebhookEvent(req, webhookPayload.type, emailProviderId, logger)
       } catch (error) {
         logger.error(
           `Resend webhook error: ${error instanceof Error ? error.message : 'Unknown error'}`,

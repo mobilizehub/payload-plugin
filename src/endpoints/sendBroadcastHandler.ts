@@ -1,4 +1,4 @@
-import type { Payload, PayloadHandler, Where } from 'payload'
+import type { PayloadHandler, PayloadRequest, Where } from 'payload'
 
 import { ErrorCodes, errorResponse, successResponse } from '../utils/api-response.js'
 
@@ -30,13 +30,15 @@ function validateRequestBody(
  * Returns null if the broadcast doesn't exist.
  */
 async function findBroadcastById(
-  payload: Payload,
+  req: PayloadRequest,
   broadcastId: number | string,
 ): Promise<Broadcast | null> {
   try {
-    const broadcast = await payload.findByID({
+    const broadcast = await req.payload.findByID({
       id: broadcastId,
       collection: 'broadcasts',
+      overrideAccess: true,
+      req,
     })
     return broadcast as Broadcast | null
   } catch {
@@ -92,7 +94,7 @@ export const sendBroadcastHandler = (): PayloadHandler => {
 
       const { broadcastId } = validation
 
-      const broadcast = await findBroadcastById(payload, broadcastId)
+      const broadcast = await findBroadcastById(req, broadcastId)
 
       if (!broadcast) {
         logger.error(`Broadcast ${broadcastId} not found`)
@@ -128,6 +130,8 @@ export const sendBroadcastHandler = (): PayloadHandler => {
           },
           status: 'sending',
         },
+        overrideAccess: true,
+        req,
       })
 
       logger.info(`Broadcast ${broadcastId} queued for sending`)

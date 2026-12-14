@@ -85,6 +85,8 @@ export const createProcessPetitionSignatureHook = (
       const existingContactResult = await payload.find({
         collection: contactsSlug,
         limit: 1,
+        overrideAccess: true,
+        req,
         where: { email: { equals: email } },
       })
 
@@ -108,6 +110,8 @@ export const createProcessPetitionSignatureHook = (
           id: existingContact.id,
           collection: contactsSlug,
           data: updateData,
+          overrideAccess: true,
+          req,
         })
 
         contactId = existingContact.id
@@ -117,6 +121,8 @@ export const createProcessPetitionSignatureHook = (
         const newContact = await payload.create({
           collection: contactsSlug,
           data: contactData,
+          overrideAccess: true,
+          req,
         })
 
         contactId = newContact.id
@@ -136,6 +142,8 @@ export const createProcessPetitionSignatureHook = (
         id: petitionIdValue,
         collection: petitionsSlug,
         depth: 0,
+        overrideAccess: true,
+        req,
       })
 
       // Apply petition tags to contact
@@ -150,6 +158,8 @@ export const createProcessPetitionSignatureHook = (
           id: contactId,
           collection: contactsSlug,
           depth: 0,
+          overrideAccess: true,
+          req,
         })
 
         // Get existing tag IDs (normalize to IDs)
@@ -171,6 +181,8 @@ export const createProcessPetitionSignatureHook = (
             id: contactId,
             collection: contactsSlug,
             data: { tags: mergedTags },
+            overrideAccess: true,
+            req,
           })
 
           logger.info(`Applied ${newTagIds.length} new tags to contact ${contactId}`)

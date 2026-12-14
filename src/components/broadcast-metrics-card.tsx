@@ -20,6 +20,7 @@ export const MetricsCards = async ({
   const broadcast = await payload.find({
     collection: 'broadcasts',
     limit: 1,
+    overrideAccess: true,
     where: {
       id: {
         equals: broadcastId,
@@ -43,12 +44,14 @@ export const MetricsCards = async ({
   ] = await Promise.all([
     payload.count({
       collection: 'emails',
+      overrideAccess: true,
       where: {
         broadcast: { equals: broadcastId },
       },
     }),
     payload.count({
       collection: 'emails',
+      overrideAccess: true,
       where: {
         broadcast: { equals: broadcastId },
         status: { equals: 'delivered' },
@@ -56,6 +59,7 @@ export const MetricsCards = async ({
     }),
     payload.count({
       collection: 'emails',
+      overrideAccess: true,
       where: {
         broadcast: { equals: broadcastId },
         status: { equals: 'bounced' },
@@ -63,6 +67,7 @@ export const MetricsCards = async ({
     }),
     payload.count({
       collection: 'emails',
+      overrideAccess: true,
       where: {
         broadcast: { equals: broadcastId },
         status: { equals: 'unsubscribed' },
@@ -70,6 +75,7 @@ export const MetricsCards = async ({
     }),
     payload.count({
       collection: 'emails',
+      overrideAccess: true,
       where: {
         broadcast: { equals: broadcastId },
         status: { equals: 'complained' },

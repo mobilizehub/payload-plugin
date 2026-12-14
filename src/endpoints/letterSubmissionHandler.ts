@@ -1,4 +1,4 @@
-import type { CollectionSlug, Payload, PayloadHandler } from 'payload'
+import type { CollectionSlug, PayloadHandler, PayloadRequest } from 'payload'
 
 import z from 'zod'
 
@@ -80,14 +80,16 @@ function validateSubmissionData(
  * Fetches and validates a letter exists and is published.
  */
 async function getPublishedLetter(
-  payload: Payload,
+  req: PayloadRequest,
   letterId: number | string,
   collectionSlug: CollectionSlug,
 ): Promise<LetterDocument | null> {
   try {
-    const letter = await payload.findByID({
+    const letter = await req.payload.findByID({
       id: letterId,
       collection: collectionSlug,
+      overrideAccess: true,
+      req,
     })
 
     if (!letter) {
@@ -171,8 +173,7 @@ function buildConfirmationResponse(letter: LetterDocument): {
  */
 export const letterSubmissionHandler = (pluginConfig: MobilizehubPluginConfig): PayloadHandler => {
   const lettersSlug = pluginConfig.lettersOverrides?.slug || 'letters'
-  const letterSubmissionsSlug =
-    pluginConfig.letterSubmissionsOverrides?.slug || 'letterSubmissions'
+  const letterSubmissionsSlug = pluginConfig.letterSubmissionsOverrides?.slug || 'letterSubmissions'
   const maxBodyLength = pluginConfig.letterConfig?.maxBodyLength || DEFAULT_MAX_BODY_LENGTH
 
   return async (req) => {
@@ -197,7 +198,7 @@ export const letterSubmissionHandler = (pluginConfig: MobilizehubPluginConfig): 
       const { body, data, letterId } = parseResult.data
 
       // Fetch and validate letter
-      const letter = await getPublishedLetter(payload, letterId, lettersSlug)
+      const letter = await getPublishedLetter(req, letterId, lettersSlug)
 
       if (!letter) {
         return errorResponse(ErrorCodes.NOT_FOUND, 'Letter not found or not published', 404)
@@ -227,6 +228,7 @@ export const letterSubmissionHandler = (pluginConfig: MobilizehubPluginConfig): 
           letter: letter.id as number,
           subject: letter.subject,
         },
+        req,
         // Use internal context to bypass access control
         overrideAccess: true,
       })

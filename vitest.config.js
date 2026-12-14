@@ -16,6 +16,11 @@ export default defineConfig(() => {
   process.env.DATABASE_URI = 'file:./payload-test.db'
 
   return {
+    // Next compiles the plugin's server components with the automatic JSX runtime,
+    // so they don't import React; match that when tests render them.
+    esbuild: {
+      jsx: 'automatic',
+    },
     plugins: [
       tsconfigPaths({
         ignoreConfigErrors: true,

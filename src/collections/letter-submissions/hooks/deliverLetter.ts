@@ -46,8 +46,7 @@ export const createDeliverLetterHook = (
   const contactsSlug = pluginConfig.contactsOverrides?.slug || 'contacts'
   const emailsSlug = pluginConfig.emailsOverrides?.slug || 'emails'
   const lettersSlug = pluginConfig.lettersOverrides?.slug || 'letters'
-  const letterSubmissionsSlug =
-    pluginConfig.letterSubmissionsOverrides?.slug || 'letterSubmissions'
+  const letterSubmissionsSlug = pluginConfig.letterSubmissionsOverrides?.slug || 'letterSubmissions'
 
   return async ({ doc, operation, req }) => {
     // Only process on create
@@ -71,6 +70,8 @@ export const createDeliverLetterHook = (
         id: letterIdValue,
         collection: lettersSlug,
         depth: 0,
+        overrideAccess: true,
+        req,
       })
 
       if (!letter) {
@@ -103,6 +104,8 @@ export const createDeliverLetterHook = (
           id: typeof contactId === 'object' ? contactId.id : contactId,
           collection: contactsSlug,
           depth: 0,
+          overrideAccess: true,
+          req,
         })
       }
 
@@ -163,6 +166,8 @@ export const createDeliverLetterHook = (
           subject,
           to: targetEmail,
         },
+        overrideAccess: true,
+        req,
       })
 
       await payload.update({
@@ -170,6 +175,7 @@ export const createDeliverLetterHook = (
         collection: letterSubmissionsSlug,
         data: { email: email.id },
         overrideAccess: true,
+        req,
       })
 
       logger.info(`Sent letter ${doc.id} to ${targetEmail} for letter ${letterIdValue}`)

@@ -112,6 +112,8 @@ async function sendTestEmail(
   const broadcast = (await payload.findByID({
     id: broadcastId,
     collection: 'broadcasts',
+    overrideAccess: true,
+    req,
   })) as Broadcast | null
 
   if (!broadcast) {

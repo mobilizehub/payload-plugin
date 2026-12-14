@@ -102,6 +102,8 @@ export const createSendBroadcastsTask = (pluginConfig: MobilizehubPluginConfig):
       const { docs } = await payload.find({
         collection: 'broadcasts',
         limit: 1,
+        overrideAccess: true,
+        req,
         sort: 'id',
         where: { status: { equals: 'sending' } },
       })
@@ -121,6 +123,8 @@ export const createSendBroadcastsTask = (pluginConfig: MobilizehubPluginConfig):
           id: rawBroadcast.id,
           collection: 'broadcasts',
           data: { status: 'failed' },
+          overrideAccess: true,
+          req,
         })
         return { output: { success: false } }
       }
@@ -134,6 +138,8 @@ export const createSendBroadcastsTask = (pluginConfig: MobilizehubPluginConfig):
       const { docs: contacts } = await payload.find({
         collection: 'contacts',
         limit: BATCH_SIZE,
+        overrideAccess: true,
+        req,
         sort: 'id',
         where: whereClause,
       })
@@ -147,6 +153,8 @@ export const createSendBroadcastsTask = (pluginConfig: MobilizehubPluginConfig):
           id: broadcast.id,
           collection: 'broadcasts',
           data: { status: 'sent' },
+          overrideAccess: true,
+          req,
         })
         return { output: { success: true } }
       }
@@ -155,7 +163,9 @@ export const createSendBroadcastsTask = (pluginConfig: MobilizehubPluginConfig):
         contacts.map((contact) =>
           payload.jobs.queue({
             input: { broadcastId: broadcast.id, contactId: contact.id },
+            overrideAccess: true,
             queue: EMAIL_QUEUE_NAME,
+            req,
             task: 'send-email',
           }),
         ),
@@ -170,6 +180,8 @@ export const createSendBroadcastsTask = (pluginConfig: MobilizehubPluginConfig):
             processedCount: broadcast.meta.processedCount + contacts.length,
           },
         },
+        overrideAccess: true,
+        req,
       })
 
       logger.info(

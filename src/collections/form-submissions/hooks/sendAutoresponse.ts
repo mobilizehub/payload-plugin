@@ -60,6 +60,8 @@ export const createSendAutoresponseHook = (
       const form = await payload.findByID({
         id: formIdValue,
         collection: formsSlug,
+        overrideAccess: true,
+        req,
       })
 
       if (!form) {
@@ -86,6 +88,8 @@ export const createSendAutoresponseHook = (
       const contact = await payload.findByID({
         id: contactIdValue,
         collection: contactsSlug,
+        overrideAccess: true,
+        req,
       })
 
       const contactEmail = contact?.email as string | undefined

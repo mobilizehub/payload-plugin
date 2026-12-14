@@ -1,13 +1,17 @@
 import type { Payload, SanitizedConfig } from 'payload'
 
 import configPromise from '@payload-config'
-import { getPayload } from 'payload'
+import { createPayloadRequest, getPayload } from 'payload'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 
 import type { EmailMessage, MobilizehubPluginConfig } from '../src/types/index.js'
 
+import { MetricsCards } from '../src/components/broadcast-metrics-card.js'
+import { formSubmissionHandler } from '../src/endpoints/formSubmissionHandler.js'
 import { letterSubmissionHandler } from '../src/endpoints/letterSubmissionHandler.js'
+import { petitionSignatureHandler } from '../src/endpoints/petitionSignatureHandler.js'
 import { unsubscribeHandler } from '../src/endpoints/unsubscribeHandler.js'
+import { createSendBroadcastsTask } from '../src/tasks/sendBroadcastsTask.js'
 import { createSendEmailTask } from '../src/tasks/sendEmailTask.js'
 import { generateUnsubscribeToken } from '../src/utils/unsubscribe-token.js'
 import { sentEmails } from './helpers/recordingEmailAdapter.js'
@@ -372,6 +376,204 @@ describe('Plugin integration tests', () => {
       })
 
       expect(updated.emailOptIn).toBe(false)
+    })
+  })
+
+  // Payload 4 checks access on Local API calls by default. These run with a real
+  // request that has no user, as an anonymous visitor or a job runner would.
+  describe('without a logged-in user', () => {
+    const anonymousRequest = (json?: unknown) =>
+      createPayloadRequest({
+        payload,
+        req: json === undefined ? {} : { json: () => Promise.resolve(json) },
+        user: null,
+      })
+
+    const contactContactFields = [
+      { blockType: 'email' as const, label: 'Email', required: true },
+      { blockType: 'firstName' as const, label: 'First Name', required: true },
+    ]
+
+    const tagIdsOf = (tags: unknown) =>
+      ((tags as ({ id: number | string } | number | string)[] | undefined) ?? []).map((t) =>
+        typeof t === 'object' ? t.id : t,
+      )
+
+    it('a form submission creates a contact and applies the form tags', async () => {
+      const suffix = Date.now()
+      const contactEmail = `form-${suffix}@example.com`
+
+      const tag = await payload.create({
+        collection: 'tags',
+        data: { name: `Form tag ${suffix}` },
+        overrideAccess: true,
+      })
+
+      const form = await payload.create({
+        collection: 'forms',
+        data: {
+          name: `Form ${suffix}`,
+          slug: `form-${suffix}`,
+          contactFields: contactContactFields,
+          status: 'published',
+          tags: [tag.id],
+        },
+        overrideAccess: true,
+      })
+
+      const handler = formSubmissionHandler({} as MobilizehubPluginConfig)
+      const response = await handler(
+        await anonymousRequest({
+          data: { email: contactEmail, firstName: 'Fern' },
+          formId: form.id,
+        }),
+      )
+
+      expect(response.status).toBe(201)
+
+      const { docs: contacts } = await payload.find({
+        collection: 'contacts',
+        overrideAccess: true,
+        where: { email: { equals: contactEmail } },
+      })
+
+      expect(contacts).toHaveLength(1)
+      expect(tagIdsOf(contacts[0].tags)).toContain(tag.id)
+
+      const { docs: submissions } = await payload.find({
+        collection: 'formSubmissions',
+        overrideAccess: true,
+        where: { form: { equals: form.id } },
+      })
+
+      expect(submissions).toHaveLength(1)
+
+      const linked = submissions[0].contact
+
+      expect(typeof linked === 'object' ? linked?.id : linked).toBe(contacts[0].id)
+    })
+
+    it('a petition signature creates a contact and applies the petition tags', async () => {
+      const suffix = Date.now()
+      const contactEmail = `petition-${suffix}@example.com`
+
+      const tag = await payload.create({
+        collection: 'tags',
+        data: { name: `Petition tag ${suffix}` },
+        overrideAccess: true,
+      })
+
+      const petition = await payload.create({
+        collection: 'petitions',
+        data: {
+          name: `Petition ${suffix}`,
+          slug: `petition-${suffix}`,
+          contactFields: contactContactFields,
+          status: 'published',
+          tags: [tag.id],
+          target: 'The Council',
+        },
+        overrideAccess: true,
+      })
+
+      const handler = petitionSignatureHandler({} as MobilizehubPluginConfig)
+      const response = await handler(
+        await anonymousRequest({
+          data: { email: contactEmail, firstName: 'Pia' },
+          petitionId: petition.id,
+        }),
+      )
+
+      expect(response.status).toBe(201)
+
+      const { docs: contacts } = await payload.find({
+        collection: 'contacts',
+        overrideAccess: true,
+        where: { email: { equals: contactEmail } },
+      })
+
+      expect(contacts).toHaveLength(1)
+      expect(tagIdsOf(contacts[0].tags)).toContain(tag.id)
+    })
+
+    it('the send-broadcasts job queues an email for each matching contact', async () => {
+      const suffix = Date.now()
+
+      const tag = await payload.create({
+        collection: 'tags',
+        data: { name: `Broadcast tag ${suffix}` },
+        overrideAccess: true,
+      })
+
+      await payload.create({
+        collection: 'contacts',
+        data: {
+          email: `broadcast-${suffix}@example.com`,
+          emailOptIn: true,
+          firstName: 'Bea',
+          tags: [tag.id],
+        },
+        overrideAccess: true,
+      })
+
+      const broadcast = await payload.create({
+        collection: 'broadcasts',
+        data: {
+          name: `Sending broadcast ${suffix}`,
+          content: lexicalContent,
+          fromAddress: 'dev@mobilizehub.com',
+          fromName: 'Dev',
+          subject: 'Broadcast check',
+          tags: [tag.id],
+          to: 'tags',
+        },
+        overrideAccess: true,
+      })
+
+      // Mirrors the send endpoint, which moves a draft to 'sending'.
+      await payload.update({
+        id: broadcast.id,
+        collection: 'broadcasts',
+        data: {
+          meta: { contactsCount: 1, lastProcessedContactId: 0, processedCount: 0 },
+          status: 'sending',
+        },
+        overrideAccess: true,
+      })
+
+      const task = createSendBroadcastsTask({} as MobilizehubPluginConfig)
+      const result = await (
+        task.handler as (args: unknown) => Promise<{ output: { success: boolean } }>
+      )({ req: await anonymousRequest() })
+
+      expect(result.output.success).toBe(true)
+
+      const updated = await payload.findByID({
+        id: broadcast.id,
+        collection: 'broadcasts',
+        overrideAccess: true,
+      })
+
+      expect(updated.meta?.processedCount).toBe(1)
+    })
+
+    it('the broadcast metrics card renders counts', async () => {
+      const broadcast = await payload.create({
+        collection: 'broadcasts',
+        data: {
+          name: `Metrics broadcast ${Date.now()}`,
+          content: lexicalContent,
+          fromAddress: 'dev@mobilizehub.com',
+          fromName: 'Dev',
+          subject: 'Metrics check',
+        },
+        overrideAccess: true,
+      })
+
+      // Rendered by Payload with `payload` but no user.
+      const card = await MetricsCards({ data: { id: broadcast.id }, payload })
+
+      expect(card).not.toBeNull()
     })
   })
 })

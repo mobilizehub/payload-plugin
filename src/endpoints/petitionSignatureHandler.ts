@@ -1,4 +1,4 @@
-import type { CollectionSlug, Payload, PayloadHandler } from 'payload'
+import type { CollectionSlug, PayloadHandler, PayloadRequest } from 'payload'
 
 import z from 'zod'
 
@@ -73,14 +73,16 @@ function validateSignatureData(
  * Fetches and validates a petition exists and is published.
  */
 async function getPublishedPetition(
-  payload: Payload,
+  req: PayloadRequest,
   petitionId: number | string,
   collectionSlug: CollectionSlug,
 ): Promise<null | PetitionDocument> {
   try {
-    const petition = await payload.findByID({
+    const petition = await req.payload.findByID({
       id: petitionId,
       collection: collectionSlug,
+      overrideAccess: true,
+      req,
     })
 
     if (!petition) {
@@ -137,9 +139,7 @@ function buildConfirmationResponse(petition: PetitionDocument): {
  * - Required fields are present
  * - Email format is valid (if provided)
  */
-export const petitionSignatureHandler = (
-  pluginConfig: MobilizehubPluginConfig,
-): PayloadHandler => {
+export const petitionSignatureHandler = (pluginConfig: MobilizehubPluginConfig): PayloadHandler => {
   const petitionsSlug = pluginConfig.petitionsOverrides?.slug || 'petitions'
   const petitionSignaturesSlug =
     pluginConfig.petitionSignaturesOverrides?.slug || 'petitionSignatures'
@@ -166,7 +166,7 @@ export const petitionSignatureHandler = (
       const { data, petitionId } = parseResult.data
 
       // Fetch and validate petition
-      const petition = await getPublishedPetition(payload, petitionId, petitionsSlug)
+      const petition = await getPublishedPetition(req, petitionId, petitionsSlug)
 
       if (!petition) {
         return errorResponse(ErrorCodes.NOT_FOUND, 'Petition not found or not published', 404)
@@ -187,6 +187,7 @@ export const petitionSignatureHandler = (
           data,
           petition: petition.id as number,
         },
+        req,
         // Use internal context to bypass access control
         overrideAccess: true,
       })

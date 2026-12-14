@@ -60,6 +60,8 @@ export const createSendPetitionAutoresponseHook = (
       const petition = await payload.findByID({
         id: petitionIdValue,
         collection: petitionsSlug,
+        overrideAccess: true,
+        req,
       })
 
       if (!petition) {
@@ -86,6 +88,8 @@ export const createSendPetitionAutoresponseHook = (
       const contact = await payload.findByID({
         id: contactIdValue,
         collection: contactsSlug,
+        overrideAccess: true,
+        req,
       })
 
       const contactEmail = contact?.email as string | undefined

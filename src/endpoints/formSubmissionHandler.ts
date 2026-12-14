@@ -1,4 +1,4 @@
-import type { CollectionSlug, Payload, PayloadHandler } from 'payload'
+import type { CollectionSlug, PayloadHandler, PayloadRequest } from 'payload'
 
 import z from 'zod'
 
@@ -73,14 +73,16 @@ function validateSubmissionData(
  * Fetches and validates a form exists and is published.
  */
 async function getPublishedForm(
-  payload: Payload,
+  req: PayloadRequest,
   formId: number | string,
   collectionSlug: CollectionSlug,
 ): Promise<FormDocument | null> {
   try {
-    const form = await payload.findByID({
+    const form = await req.payload.findByID({
       id: formId,
       collection: collectionSlug,
+      overrideAccess: true,
+      req,
     })
 
     if (!form) {
@@ -137,9 +139,7 @@ function buildConfirmationResponse(form: FormDocument): {
  * - Required fields are present
  * - Email format is valid (if provided)
  */
-export const formSubmissionHandler = (
-  pluginConfig: MobilizehubPluginConfig,
-): PayloadHandler => {
+export const formSubmissionHandler = (pluginConfig: MobilizehubPluginConfig): PayloadHandler => {
   const formsSlug = pluginConfig.formsOverrides?.slug || 'forms'
   const formSubmissionsSlug = pluginConfig.formSubmissionsOverrides?.slug || 'formSubmissions'
 
@@ -165,7 +165,7 @@ export const formSubmissionHandler = (
       const { data, formId } = parseResult.data
 
       // Fetch and validate form
-      const form = await getPublishedForm(payload, formId, formsSlug)
+      const form = await getPublishedForm(req, formId, formsSlug)
 
       if (!form) {
         return errorResponse(ErrorCodes.NOT_FOUND, 'Form not found or not published', 404)
@@ -186,6 +186,7 @@ export const formSubmissionHandler = (
           data,
           form: form.id as number,
         },
+        req,
         // Use internal context to bypass access control
         overrideAccess: true,
       })
