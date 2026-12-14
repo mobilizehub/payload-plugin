@@ -8,6 +8,10 @@ export const generatePetitionSignaturesCollection = (pluginConfig: MobilizehubPl
     action: getActionDefinitions(pluginConfig).petitions,
     dataDescription: 'The raw data submitted with the petition signature.',
     defaultColumns: ['id', 'petition', 'contact', 'createdAt'],
+    labels: {
+      plural: 'Petition signatures',
+      singular: 'Petition signature',
+    },
     overrides: pluginConfig.petitionSignaturesOverrides,
     pluginConfig,
   })

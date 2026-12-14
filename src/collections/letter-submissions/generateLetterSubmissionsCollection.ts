@@ -48,8 +48,8 @@ export const generateLetterSubmissionsCollection = (pluginConfig: MobilizehubPlu
       },
     ],
     labels: {
-      plural: 'Letters',
-      singular: 'Letter',
+      plural: 'Letter submissions',
+      singular: 'Letter submission',
     },
     overrides: pluginConfig.letterSubmissionsOverrides,
     pluginConfig,

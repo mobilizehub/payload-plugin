@@ -12,6 +12,7 @@ export const createPublishedAtField = (): DateField => {
         pickerAppearance: 'dayAndTime',
       },
     },
+    label: 'Published at',
   }
 
   return field

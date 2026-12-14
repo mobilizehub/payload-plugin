@@ -9,26 +9,26 @@ export const CONTACT_FIELD_DEFINITIONS = [
     name: 'emailOptIn',
     defaultLabel: 'Receive emails',
     defaultRequired: false,
-    label: 'Email Opt-In',
+    label: 'Email opt-in',
   },
-  { name: 'firstName', defaultLabel: 'First Name', defaultRequired: false, label: 'First Name' },
-  { name: 'lastName', defaultLabel: 'Last Name', defaultRequired: false, label: 'Last Name' },
+  { name: 'firstName', defaultLabel: 'First name', defaultRequired: false, label: 'First name' },
+  { name: 'lastName', defaultLabel: 'Last name', defaultRequired: false, label: 'Last name' },
   {
     name: 'mobileNumber',
-    defaultLabel: 'Mobile Number',
+    defaultLabel: 'Mobile number',
     defaultRequired: false,
-    label: 'Mobile Number',
+    label: 'Mobile number',
   },
   {
     name: 'mobileOptIn',
     defaultLabel: 'Receive SMS',
     defaultRequired: false,
-    label: 'Mobile Opt-In',
+    label: 'Mobile opt-in',
   },
   { name: 'address', defaultLabel: 'Address', defaultRequired: false, label: 'Address' },
   { name: 'city', defaultLabel: 'City', defaultRequired: false, label: 'City' },
   { name: 'state', defaultLabel: 'State', defaultRequired: false, label: 'State' },
-  { name: 'zip', defaultLabel: 'Zip Code', defaultRequired: false, label: 'Zip Code' },
+  { name: 'zip', defaultLabel: 'Zip code', defaultRequired: false, label: 'Zip code' },
   { name: 'country', defaultLabel: 'Country', defaultRequired: false, label: 'Country' },
 ] as const
 
@@ -60,6 +60,7 @@ export const createContactFieldsConfig = (): Field => {
           defaultValue: def.defaultRequired,
         },
       ],
+      labels: { plural: def.label, singular: def.label },
     })),
     defaultValue: [
       {

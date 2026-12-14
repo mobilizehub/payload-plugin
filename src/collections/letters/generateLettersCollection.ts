@@ -16,7 +16,7 @@ export const generateLettersCollection = (pluginConfig: MobilizehubPluginConfig)
         admin: {
           description: 'Who or what is this letter addressed to?',
         },
-        label: 'Letter Target',
+        label: 'Letter target',
       },
       {
         name: 'email',
@@ -24,7 +24,7 @@ export const generateLettersCollection = (pluginConfig: MobilizehubPluginConfig)
         admin: {
           description: 'What is the email of the target this letter is addressed to?',
         },
-        label: 'Letter Email',
+        label: 'Letter email',
         validate: (value: null | string | undefined) => {
           if (!value || !isValidEmail(value)) {
             return 'Please enter a valid email address'
@@ -38,7 +38,7 @@ export const generateLettersCollection = (pluginConfig: MobilizehubPluginConfig)
         admin: {
           description: 'The subject of the letter.',
         },
-        label: 'Letter Subject',
+        label: 'Letter subject',
       },
       {
         name: 'body',
@@ -46,7 +46,7 @@ export const generateLettersCollection = (pluginConfig: MobilizehubPluginConfig)
         admin: {
           description: 'The body of the letter.',
         },
-        label: 'Letter Body',
+        label: 'Letter body',
       },
       {
         name: 'editable',
@@ -59,7 +59,7 @@ export const generateLettersCollection = (pluginConfig: MobilizehubPluginConfig)
         admin: {
           description: 'The target number of letters for this campaign.',
         },
-        label: 'Letter Goal',
+        label: 'Letter goal',
         min: 1,
       },
     ],

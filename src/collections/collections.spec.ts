@@ -1,4 +1,4 @@
-import type { CollectionBeforeChangeHook, PayloadRequest } from 'payload'
+import type { CollectionBeforeChangeHook, Field, PayloadRequest, TabsField } from 'payload'
 
 import { sqliteAdapter } from '@payloadcms/db-sqlite'
 import { lexicalEditor } from '@payloadcms/richtext-lexical'
@@ -13,6 +13,7 @@ import { mobilizehubPlugin } from '../index.js'
 import { createSendBroadcastsTask } from '../tasks/sendBroadcastsTask.js'
 import { getCollectionSlugs } from '../utils/collection-slugs.js'
 import { generateUnsubscribeToken } from '../utils/unsubscribe-token.js'
+import { generateBroadcastsCollection } from './broadcasts/generateBroadcastsCollection.js'
 import { generateEmailsCollection } from './emails/generateEmailsCollection.js'
 import { generateFormSubmissionsCollection } from './form-submissions/generateFormSubmissionsCollection.js'
 import { generateTagsCollection } from './tags/generateTagsCollection.js'
@@ -95,6 +96,41 @@ describe('collection config', () => {
     expect(generateTagsCollection(config).admin?.hidden).toBe(false)
     expect(generateFormSubmissionsCollection(config).admin?.hidden).toBe(false)
     expect(generateTagsCollection({}).admin?.hidden).toBe(true)
+  })
+})
+
+describe('broadcasts layout', () => {
+  const fields = generateBroadcastsCollection({ email: () => email }).fields
+  const position = (name: string) => {
+    const field = fields.find((f) => 'name' in f && f.name === name)
+    return field && 'admin' in field ? field.admin?.position : undefined
+  }
+  const tabs = fields.find((f): f is TabsField => f.type === 'tabs')?.tabs ?? []
+  const named = (list: Field[]) => list.flatMap((f) => ('name' in f ? [f.name] : []))
+
+  it('puts name first, in the sidebar', () => {
+    expect(named(fields)[0]).toBe('name')
+    expect(position('name')).toBe('sidebar')
+  })
+
+  it('puts status, sender and audience in the sidebar', () => {
+    for (const name of [
+      'status',
+      'scheduledAt',
+      'sentAt',
+      'fromName',
+      'fromAddress',
+      'replyTo',
+      'to',
+      'tags',
+    ]) {
+      expect(position(name)).toBe('sidebar')
+    }
+  })
+
+  it('shows Content, Preview and Metrics tabs, with the email in Content', () => {
+    expect(tabs.map((tab) => tab.label)).toEqual(['Content', 'Preview', 'Metrics'])
+    expect(named(tabs[0]?.fields ?? [])).toEqual(['subject', 'previewText', 'content'])
   })
 })
 

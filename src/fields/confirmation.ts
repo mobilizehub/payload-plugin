@@ -37,6 +37,7 @@ export const createConfirmationFields = ({ action }: CreateConfirmationFieldsOpt
       layout: 'horizontal',
     },
     defaultValue: 'message',
+    label: 'Confirmation type',
     options: [
       { label: 'Message', value: 'message' },
       { label: 'Redirect', value: 'redirect' },
@@ -48,6 +49,7 @@ export const createConfirmationFields = ({ action }: CreateConfirmationFieldsOpt
     admin: {
       condition: (_, siblingData) => siblingData?.confirmationType === 'message',
     },
+    label: 'Confirmation message',
     localized: true,
   },
   {

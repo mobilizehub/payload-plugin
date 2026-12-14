@@ -27,7 +27,7 @@ export type CreateContentCollectionOptions = {
    */
   overrides?: CollectionOverride
   /**
-   * Extra fields shown in the sidebar, below status, slug and publishedAt.
+   * Extra fields shown in the sidebar, below name, status, slug and publishedAt.
    */
   sidebarFields?: Field[]
   /**
@@ -52,8 +52,8 @@ const inSidebar = (field: Field): Field =>
  * Creates a Payload collection config with the structure used by the plugin's
  * forms, petitions and letters collections:
  *
- * - Main area: name, then a Content tab followed by any extra tabs
- * - Sidebar: status, slug, publishedAt, then any sidebarFields
+ * - Main area: a Content tab followed by any extra tabs
+ * - Sidebar: name, status, slug, publishedAt, then any sidebarFields
  *
  * `name` and `slug` are top-level fields, which Payload's hierarchy feature
  * needs in order to find them.
@@ -75,7 +75,7 @@ export const createContentCollection = ({
   tabs = [],
 }: CreateContentCollectionOptions): CollectionConfig => {
   const defaultFields: Field[] = [
-    createNameField(),
+    inSidebar(createNameField()),
     createStatusField(),
     createSlugField(),
     inSidebar(createPublishedAtField()),

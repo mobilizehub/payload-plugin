@@ -15,7 +15,7 @@ export const generatePetitionsCollection = (pluginConfig: MobilizehubPluginConfi
         admin: {
           description: 'Who or what is this petition addressed to?',
         },
-        label: 'Petition Target',
+        label: 'Petition target',
       },
       {
         name: 'ask',
@@ -23,7 +23,7 @@ export const generatePetitionsCollection = (pluginConfig: MobilizehubPluginConfi
         admin: {
           description: 'What is this petition asking for or demanding?',
         },
-        label: 'Petition Ask',
+        label: 'Petition ask',
       },
       {
         name: 'goal',
@@ -31,7 +31,7 @@ export const generatePetitionsCollection = (pluginConfig: MobilizehubPluginConfi
         admin: {
           description: 'The target number of signatures for this petition.',
         },
-        label: 'Signature Goal',
+        label: 'Signature goal',
         min: 1,
       },
     ],
