@@ -2,6 +2,8 @@ import type { CollectionBeforeChangeHook } from 'payload'
 
 import type { MobilizehubPluginConfig } from '../../../types/index.js'
 
+import { getCollectionSlugs } from '../../../utils/collection-slugs.js'
+
 /**
  * Contact field mapping from letter submission data to contact fields.
  */
@@ -49,8 +51,8 @@ function extractContactData(
 export const createProcessLetterSubmissionHook = (
   pluginConfig: MobilizehubPluginConfig,
 ): CollectionBeforeChangeHook => {
-  const contactsSlug = pluginConfig.contactsOverrides?.slug || 'contacts'
-  const lettersSlug = pluginConfig.lettersOverrides?.slug || 'letters'
+  const contactsSlug = getCollectionSlugs(pluginConfig).contacts
+  const lettersSlug = getCollectionSlugs(pluginConfig).letters
 
   return async ({ data, operation, req }) => {
     // Only process on creation
@@ -76,6 +78,9 @@ export const createProcessLetterSubmissionHook = (
       logger.info('Letter submission has no email, skipping contact creation')
       return data
     }
+
+    // Which part of processing is running, so a failure can be traced.
+    let step = 'finding the contact'
 
     try {
       // Extract contact fields from submission
@@ -106,6 +111,8 @@ export const createProcessLetterSubmissionHook = (
           }
         }
 
+        step = 'updating the contact'
+
         await payload.update({
           id: existingContact.id,
           collection: contactsSlug,
@@ -118,6 +125,7 @@ export const createProcessLetterSubmissionHook = (
         logger.info(`Updated contact ${contactId} from letter submission`)
       } else {
         // Create new contact
+        step = 'creating the contact'
         const newContact = await payload.create({
           collection: contactsSlug,
           data: contactData,
@@ -138,6 +146,7 @@ export const createProcessLetterSubmissionHook = (
       }
 
       // Get letter to check for tags
+      step = 'reading the letter'
       const letter = await payload.findByID({
         id: letterIdValue,
         collection: lettersSlug,
@@ -154,6 +163,7 @@ export const createProcessLetterSubmissionHook = (
         )
 
         // Fetch current contact to get up-to-date tags
+        step = "reading the contact's tags"
         const currentContact = await payload.findByID({
           id: contactId,
           collection: contactsSlug,
@@ -177,6 +187,7 @@ export const createProcessLetterSubmissionHook = (
           const mergedTags = [...existingTagIds, ...newTagIds]
 
           // Update contact with merged tags
+          step = "applying the letter's tags to the contact"
           await payload.update({
             id: contactId,
             collection: contactsSlug,
@@ -197,7 +208,16 @@ export const createProcessLetterSubmissionHook = (
         contact: contactId,
       }
     } catch (error) {
-      logger.error(error as Error, 'Error processing letter submission')
+      logger.error(
+        {
+          contactsCollection: contactsSlug,
+          err: error,
+          letter: data.letter,
+          lettersCollection: lettersSlug,
+          step,
+        },
+        `Letter submission saved without a linked contact: failed while ${step}`,
+      )
       // Don't throw - we don't want to fail the submission
       return data
     }

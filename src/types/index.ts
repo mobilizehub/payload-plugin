@@ -1,4 +1,4 @@
-import type { BasePayload, CollectionConfig, Field, PayloadRequest } from 'payload'
+import type { BasePayload, CollectionConfig, CollectionSlug, Field, PayloadRequest } from 'payload'
 
 export type FieldsOverride = (args: { defaultFields: Field[] }) => Field[]
 
@@ -112,7 +112,21 @@ export type EmailAdapter = ({ payload }: { payload: BasePayload }) => {
    */
   render: (args: EmailMessage) => Promise<string> | string
   sendEmail: (args: EmailMessage) => Promise<{ providerId: string } | void>
-  webhookHandler?: (req: PayloadRequest) => Promise<void | WebhookResult>
+  webhookHandler?: (
+    req: PayloadRequest,
+    options?: EmailWebhookHandlerOptions,
+  ) => Promise<void | WebhookResult>
+}
+
+/**
+ * Passed to an adapter's `webhookHandler` by the plugin's webhook endpoint.
+ */
+export type EmailWebhookHandlerOptions = {
+  /**
+   * The emails collection's slug, which `emailsOverrides.slug` can change.
+   * Adapters that update email documents should use it instead of `'emails'`.
+   */
+  emailsSlug: CollectionSlug
 }
 
 export type MobilizehubPluginConfig = {

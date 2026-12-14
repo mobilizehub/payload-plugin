@@ -3,6 +3,7 @@ import type { CollectionConfig, Field } from 'payload'
 import type { MobilizehubPluginConfig } from '../../types/index.js'
 
 import { authenticated } from '../../access/authenticated.js'
+import { getCollectionSlugs } from '../../utils/collection-slugs.js'
 import { createDeliverLetterHook } from './hooks/deliverLetter.js'
 import { createProcessLetterSubmissionHook } from './hooks/processLetterSubmission.js'
 import { createSendLetterAutoresponseHook } from './hooks/sendAutoresponse.js'
@@ -10,7 +11,7 @@ import { createSendLetterAutoresponseHook } from './hooks/sendAutoresponse.js'
 export const generateLetterSubmissionsCollection = (
   letterSubmissionsConfig: MobilizehubPluginConfig,
 ) => {
-  const lettersSlug = letterSubmissionsConfig.lettersOverrides?.slug || 'letters'
+  const lettersSlug = getCollectionSlugs(letterSubmissionsConfig).letters
 
   const defaultFields: Field[] = [
     {
@@ -30,7 +31,7 @@ export const generateLetterSubmissionsCollection = (
         position: 'sidebar',
         readOnly: true,
       },
-      relationTo: letterSubmissionsConfig.contactsOverrides?.slug || 'contacts',
+      relationTo: getCollectionSlugs(letterSubmissionsConfig).contacts,
     },
     {
       name: 'createdAt',
@@ -77,13 +78,13 @@ export const generateLetterSubmissionsCollection = (
         description: 'The delivery record for the letter sent to the target.',
         readOnly: true,
       },
-      relationTo: letterSubmissionsConfig.emailsOverrides?.slug || 'emails',
+      relationTo: getCollectionSlugs(letterSubmissionsConfig).emails,
     },
   ]
 
   const config: CollectionConfig = {
     ...(letterSubmissionsConfig.letterSubmissionsOverrides || {}),
-    slug: letterSubmissionsConfig.letterSubmissionsOverrides?.slug || 'letterSubmissions',
+    slug: getCollectionSlugs(letterSubmissionsConfig).letterSubmissions,
     access: {
       // Don't allow creation via admin or API - only via endpoint
       create: () => false,
@@ -95,9 +96,13 @@ export const generateLetterSubmissionsCollection = (
     },
     admin: {
       ...(letterSubmissionsConfig.letterSubmissionsOverrides?.admin || {}),
-      defaultColumns: letterSubmissionsConfig.letterSubmissionsOverrides?.admin
-        ?.defaultColumns || ['id', 'letter', 'contact', 'createdAt'],
-      hidden: letterSubmissionsConfig.letterSubmissionsOverrides?.admin?.hidden || true,
+      defaultColumns: letterSubmissionsConfig.letterSubmissionsOverrides?.admin?.defaultColumns || [
+        'id',
+        'letter',
+        'contact',
+        'createdAt',
+      ],
+      hidden: letterSubmissionsConfig.letterSubmissionsOverrides?.admin?.hidden ?? true,
     },
     fields: letterSubmissionsConfig.letterSubmissionsOverrides?.fields
       ? letterSubmissionsConfig.letterSubmissionsOverrides.fields({ defaultFields })

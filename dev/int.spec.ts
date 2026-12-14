@@ -379,6 +379,75 @@ describe('Plugin integration tests', () => {
     })
   })
 
+  describe('broadcast drafts', () => {
+    const createDraft = () =>
+      payload.create({
+        collection: 'broadcasts',
+        data: {
+          name: `Access broadcast ${Date.now()}`,
+          content: lexicalContent,
+          fromAddress: 'dev@mobilizehub.com',
+          fromName: 'Dev',
+          subject: 'Original subject',
+        },
+        overrideAccess: true,
+      })
+
+    it('rejects edits from a logged-out request', async () => {
+      const broadcast = await createDraft()
+
+      await expect(
+        payload.update({
+          id: broadcast.id,
+          collection: 'broadcasts',
+          data: { subject: 'Changed by a stranger' },
+          overrideAccess: false,
+          user: null,
+        }),
+      ).rejects.toThrow()
+
+      const unchanged = await payload.findByID({
+        id: broadcast.id,
+        collection: 'broadcasts',
+        overrideAccess: true,
+      })
+
+      expect(unchanged.subject).toBe('Original subject')
+    })
+
+    it('lets a logged-in user edit a draft', async () => {
+      const broadcast = await createDraft()
+      const {
+        docs: [user],
+      } = await payload.find({ collection: 'users', limit: 1, overrideAccess: true })
+
+      const updated = await payload.update({
+        id: broadcast.id,
+        collection: 'broadcasts',
+        data: { subject: 'Changed by an editor' },
+        overrideAccess: false,
+        user,
+      })
+
+      expect(updated.subject).toBe('Changed by an editor')
+    })
+  })
+
+  describe('slug field', () => {
+    it('generates the slug from the name when none is given', async () => {
+      const suffix = Date.now()
+
+      const form = await payload.create({
+        collection: 'forms',
+        // The slug is deliberately left out.
+        data: { name: `Spring Rally ${suffix}!` } as never,
+        overrideAccess: true,
+      })
+
+      expect(form.slug).toBe(`spring-rally-${suffix}`)
+    })
+  })
+
   // Payload 4 checks access on Local API calls by default. These run with a real
   // request that has no user, as an anonymous visitor or a job runner would.
   describe('without a logged-in user', () => {
@@ -542,18 +611,28 @@ describe('Plugin integration tests', () => {
       })
 
       const task = createSendBroadcastsTask({} as MobilizehubPluginConfig)
-      const result = await (
-        task.handler as (args: unknown) => Promise<{ output: { success: boolean } }>
-      )({ req: await anonymousRequest() })
+      const runTask = task.handler as (args: unknown) => Promise<{ output: { success: boolean } }>
 
-      expect(result.output.success).toBe(true)
-
-      const updated = await payload.findByID({
+      // Each run handles one batch of the oldest 'sending' broadcast, and the test
+      // database persists between runs, so keep running until this broadcast is sent.
+      let updated = await payload.findByID({
         id: broadcast.id,
         collection: 'broadcasts',
         overrideAccess: true,
       })
 
+      for (let run = 0; run < 20 && updated.status !== 'sent'; run++) {
+        const result = await runTask({ req: await anonymousRequest() })
+        expect(result.output.success).toBe(true)
+
+        updated = await payload.findByID({
+          id: broadcast.id,
+          collection: 'broadcasts',
+          overrideAccess: true,
+        })
+      }
+
+      expect(updated.status).toBe('sent')
       expect(updated.meta?.processedCount).toBe(1)
     })
 

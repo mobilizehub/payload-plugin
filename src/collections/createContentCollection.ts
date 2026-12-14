@@ -69,7 +69,7 @@ export const createContentCollection = ({
     admin: {
       ...(overrides?.admin || {}),
       defaultColumns: overrides?.admin?.defaultColumns || ['id', 'name', 'slug', 'status'],
-      hidden: overrides?.admin?.hidden || false,
+      hidden: overrides?.admin?.hidden ?? false,
       useAsTitle: overrides?.admin?.useAsTitle || 'name',
     },
     fields: overrides?.fields ? overrides.fields({ defaultFields }) : defaultFields,

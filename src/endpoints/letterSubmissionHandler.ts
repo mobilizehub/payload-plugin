@@ -5,6 +5,7 @@ import z from 'zod'
 import type { MobilizehubPluginConfig } from '../types/index.js'
 
 import { ErrorCodes, errorResponse, successResponse } from '../utils/api-response.js'
+import { getCollectionSlugs } from '../utils/collection-slugs.js'
 import { isValidEmail } from '../utils/email.js'
 
 /**
@@ -172,8 +173,8 @@ function buildConfirmationResponse(letter: LetterDocument): {
  * ```
  */
 export const letterSubmissionHandler = (pluginConfig: MobilizehubPluginConfig): PayloadHandler => {
-  const lettersSlug = pluginConfig.lettersOverrides?.slug || 'letters'
-  const letterSubmissionsSlug = pluginConfig.letterSubmissionsOverrides?.slug || 'letterSubmissions'
+  const lettersSlug = getCollectionSlugs(pluginConfig).letters
+  const letterSubmissionsSlug = getCollectionSlugs(pluginConfig).letterSubmissions
   const maxBodyLength = pluginConfig.letterConfig?.maxBodyLength || DEFAULT_MAX_BODY_LENGTH
 
   return async (req) => {

@@ -7,6 +7,7 @@ import { createNameField } from '../../fields/name.js'
 import { createPublishedAtField } from '../../fields/publishedAt.js'
 import { createSlugField } from '../../fields/slug.js'
 import { createStatusField } from '../../fields/status.js'
+import { getCollectionSlugs } from '../../utils/collection-slugs.js'
 
 export const generatePetitionsCollection = (petitionsConfig: MobilizehubPluginConfig) => {
   const defaultFields: Field[] = [
@@ -128,7 +129,7 @@ export const generatePetitionsCollection = (petitionsConfig: MobilizehubPluginCo
               },
               label: 'Document to link to',
               maxDepth: 2,
-              relationTo: ['petitions'],
+              relationTo: [getCollectionSlugs(petitionsConfig).petitions],
               required: true,
             },
             {
@@ -148,7 +149,7 @@ export const generatePetitionsCollection = (petitionsConfig: MobilizehubPluginCo
                 description: 'Tag all contacts who sign this petition with these tags.',
               },
               hasMany: true,
-              relationTo: 'tags',
+              relationTo: getCollectionSlugs(petitionsConfig).tags,
             },
             {
               name: 'autoresponse',
@@ -213,7 +214,7 @@ export const generatePetitionsCollection = (petitionsConfig: MobilizehubPluginCo
             {
               name: 'petitionSignatures',
               type: 'join',
-              collection: 'petitionSignatures',
+              collection: getCollectionSlugs(petitionsConfig).petitionSignatures,
               on: 'petition',
             },
           ],
@@ -225,7 +226,7 @@ export const generatePetitionsCollection = (petitionsConfig: MobilizehubPluginCo
 
   const config: CollectionConfig = {
     ...(petitionsConfig.petitionsOverrides || {}),
-    slug: petitionsConfig.petitionsOverrides?.slug || 'petitions',
+    slug: getCollectionSlugs(petitionsConfig).petitions,
     access: {
       read: () => true,
       ...(petitionsConfig.petitionsOverrides?.access || {}),
@@ -238,7 +239,7 @@ export const generatePetitionsCollection = (petitionsConfig: MobilizehubPluginCo
         'slug',
         'status',
       ],
-      hidden: petitionsConfig.petitionsOverrides?.admin?.hidden || false,
+      hidden: petitionsConfig.petitionsOverrides?.admin?.hidden ?? false,
       useAsTitle: petitionsConfig.petitionsOverrides?.admin?.useAsTitle || 'name',
     },
     fields: petitionsConfig.petitionsOverrides?.fields

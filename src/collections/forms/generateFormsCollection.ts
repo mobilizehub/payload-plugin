@@ -7,6 +7,7 @@ import { createNameField } from '../../fields/name.js'
 import { createPublishedAtField } from '../../fields/publishedAt.js'
 import { createSlugField } from '../../fields/slug.js'
 import { createStatusField } from '../../fields/status.js'
+import { getCollectionSlugs } from '../../utils/collection-slugs.js'
 
 export const generateFormsCollection = (formsConfig: MobilizehubPluginConfig) => {
   const defaultFields: Field[] = [
@@ -102,7 +103,7 @@ export const generateFormsCollection = (formsConfig: MobilizehubPluginConfig) =>
               },
               label: 'Document to link to',
               maxDepth: 2,
-              relationTo: ['forms'],
+              relationTo: [getCollectionSlugs(formsConfig).forms],
               required: true,
             },
             {
@@ -122,7 +123,7 @@ export const generateFormsCollection = (formsConfig: MobilizehubPluginConfig) =>
                 description: 'Tag all contacts submitted via this form with these tags.',
               },
               hasMany: true,
-              relationTo: 'tags',
+              relationTo: getCollectionSlugs(formsConfig).tags,
             },
             {
               name: 'autoresponse',
@@ -187,7 +188,7 @@ export const generateFormsCollection = (formsConfig: MobilizehubPluginConfig) =>
             {
               name: 'formSubmissions',
               type: 'join',
-              collection: 'formSubmissions',
+              collection: getCollectionSlugs(formsConfig).formSubmissions,
               on: 'form',
             },
           ],
@@ -199,7 +200,7 @@ export const generateFormsCollection = (formsConfig: MobilizehubPluginConfig) =>
 
   const config: CollectionConfig = {
     ...(formsConfig.formsOverrides || {}),
-    slug: formsConfig.formsOverrides?.slug || 'forms',
+    slug: getCollectionSlugs(formsConfig).forms,
     access: {
       read: () => true,
       ...(formsConfig.formsOverrides?.access || {}),
@@ -212,7 +213,7 @@ export const generateFormsCollection = (formsConfig: MobilizehubPluginConfig) =>
         'slug',
         'status',
       ],
-      hidden: formsConfig.formsOverrides?.admin?.hidden || false,
+      hidden: formsConfig.formsOverrides?.admin?.hidden ?? false,
       useAsTitle: formsConfig.formsOverrides?.admin?.useAsTitle || 'name',
     },
     fields: formsConfig.formsOverrides?.fields

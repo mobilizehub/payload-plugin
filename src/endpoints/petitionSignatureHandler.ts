@@ -5,6 +5,7 @@ import z from 'zod'
 import type { MobilizehubPluginConfig } from '../types/index.js'
 
 import { ErrorCodes, errorResponse, successResponse } from '../utils/api-response.js'
+import { getCollectionSlugs } from '../utils/collection-slugs.js'
 
 /**
  * Schema for petition signature request body.
@@ -140,9 +141,8 @@ function buildConfirmationResponse(petition: PetitionDocument): {
  * - Email format is valid (if provided)
  */
 export const petitionSignatureHandler = (pluginConfig: MobilizehubPluginConfig): PayloadHandler => {
-  const petitionsSlug = pluginConfig.petitionsOverrides?.slug || 'petitions'
-  const petitionSignaturesSlug =
-    pluginConfig.petitionSignaturesOverrides?.slug || 'petitionSignatures'
+  const petitionsSlug = getCollectionSlugs(pluginConfig).petitions
+  const petitionSignaturesSlug = getCollectionSlugs(pluginConfig).petitionSignatures
 
   return async (req) => {
     const { payload } = req

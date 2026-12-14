@@ -2,6 +2,8 @@ import type { CollectionBeforeChangeHook } from 'payload'
 
 import type { MobilizehubPluginConfig } from '../../../types/index.js'
 
+import { getCollectionSlugs } from '../../../utils/collection-slugs.js'
+
 /**
  * Contact field mapping from form submission data to contact fields.
  */
@@ -49,8 +51,8 @@ function extractContactData(
 export const createProcessFormSubmissionHook = (
   pluginConfig: MobilizehubPluginConfig,
 ): CollectionBeforeChangeHook => {
-  const contactsSlug = pluginConfig.contactsOverrides?.slug || 'contacts'
-  const formsSlug = pluginConfig.formsOverrides?.slug || 'forms'
+  const contactsSlug = getCollectionSlugs(pluginConfig).contacts
+  const formsSlug = getCollectionSlugs(pluginConfig).forms
 
   return async ({ data, operation, req }) => {
     // Only process on creation
@@ -76,6 +78,9 @@ export const createProcessFormSubmissionHook = (
       logger.info('Form submission has no email, skipping contact creation')
       return data
     }
+
+    // Which part of processing is running, so a failure can be traced.
+    let step = 'finding the contact'
 
     try {
       // Extract contact fields from submission
@@ -106,6 +111,8 @@ export const createProcessFormSubmissionHook = (
           }
         }
 
+        step = 'updating the contact'
+
         await payload.update({
           id: existingContact.id,
           collection: contactsSlug,
@@ -118,6 +125,7 @@ export const createProcessFormSubmissionHook = (
         logger.info(`Updated contact ${contactId} from form submission`)
       } else {
         // Create new contact
+        step = 'creating the contact'
         const newContact = await payload.create({
           collection: contactsSlug,
           data: contactData,
@@ -138,6 +146,7 @@ export const createProcessFormSubmissionHook = (
       }
 
       // Get form to check for tags
+      step = 'reading the form'
       const form = await payload.findByID({
         id: formIdValue,
         collection: formsSlug,
@@ -154,6 +163,7 @@ export const createProcessFormSubmissionHook = (
         )
 
         // Fetch current contact to get up-to-date tags
+        step = "reading the contact's tags"
         const currentContact = await payload.findByID({
           id: contactId,
           collection: contactsSlug,
@@ -177,6 +187,7 @@ export const createProcessFormSubmissionHook = (
           const mergedTags = [...existingTagIds, ...newTagIds]
 
           // Update contact with merged tags
+          step = "applying the form's tags to the contact"
           await payload.update({
             id: contactId,
             collection: contactsSlug,
@@ -197,7 +208,16 @@ export const createProcessFormSubmissionHook = (
         contact: contactId,
       }
     } catch (error) {
-      logger.error(error as Error, 'Error processing form submission')
+      logger.error(
+        {
+          contactsCollection: contactsSlug,
+          err: error,
+          form: data.form,
+          formsCollection: formsSlug,
+          step,
+        },
+        `Form submission saved without a linked contact: failed while ${step}`,
+      )
       // Don't throw - we don't want to fail the submission
       return data
     }

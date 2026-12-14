@@ -1,14 +1,19 @@
-import type { Payload } from 'payload'
+import type { CollectionSlug, Payload } from 'payload'
 
 function roundToTwo(num: number): number {
   return Math.round(num * 100) / 100
 }
 
 export const MetricsCards = async ({
+  broadcastsSlug = 'broadcasts',
   data,
+  emailsSlug = 'emails',
   payload,
 }: {
+  /** Set by the broadcasts collection's field config, so renamed collections are queried. */
+  broadcastsSlug?: CollectionSlug
   data: { id: number }
+  emailsSlug?: CollectionSlug
   payload: Payload
 }) => {
   const broadcastId = data.id
@@ -18,7 +23,7 @@ export const MetricsCards = async ({
   }
 
   const broadcast = await payload.find({
-    collection: 'broadcasts',
+    collection: broadcastsSlug,
     limit: 1,
     overrideAccess: true,
     where: {
@@ -43,14 +48,14 @@ export const MetricsCards = async ({
     { totalDocs: complained },
   ] = await Promise.all([
     payload.count({
-      collection: 'emails',
+      collection: emailsSlug,
       overrideAccess: true,
       where: {
         broadcast: { equals: broadcastId },
       },
     }),
     payload.count({
-      collection: 'emails',
+      collection: emailsSlug,
       overrideAccess: true,
       where: {
         broadcast: { equals: broadcastId },
@@ -58,7 +63,7 @@ export const MetricsCards = async ({
       },
     }),
     payload.count({
-      collection: 'emails',
+      collection: emailsSlug,
       overrideAccess: true,
       where: {
         broadcast: { equals: broadcastId },
@@ -66,7 +71,7 @@ export const MetricsCards = async ({
       },
     }),
     payload.count({
-      collection: 'emails',
+      collection: emailsSlug,
       overrideAccess: true,
       where: {
         broadcast: { equals: broadcastId },
@@ -74,7 +79,7 @@ export const MetricsCards = async ({
       },
     }),
     payload.count({
-      collection: 'emails',
+      collection: emailsSlug,
       overrideAccess: true,
       where: {
         broadcast: { equals: broadcastId },

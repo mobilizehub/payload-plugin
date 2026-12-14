@@ -5,6 +5,7 @@ import z from 'zod'
 import type { MobilizehubPluginConfig } from '../types/index.js'
 
 import { ErrorCodes, errorResponse, successResponse } from '../utils/api-response.js'
+import { getCollectionSlugs } from '../utils/collection-slugs.js'
 
 /**
  * Schema for form submission request body.
@@ -140,8 +141,8 @@ function buildConfirmationResponse(form: FormDocument): {
  * - Email format is valid (if provided)
  */
 export const formSubmissionHandler = (pluginConfig: MobilizehubPluginConfig): PayloadHandler => {
-  const formsSlug = pluginConfig.formsOverrides?.slug || 'forms'
-  const formSubmissionsSlug = pluginConfig.formSubmissionsOverrides?.slug || 'formSubmissions'
+  const formsSlug = getCollectionSlugs(pluginConfig).forms
+  const formSubmissionsSlug = getCollectionSlugs(pluginConfig).formSubmissions
 
   return async (req) => {
     const { payload } = req

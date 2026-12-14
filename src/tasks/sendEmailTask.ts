@@ -1,23 +1,13 @@
 import type { SerializedEditorState } from '@payloadcms/richtext-lexical/lexical'
-import type { PayloadRequest, TaskConfig } from 'payload'
+import type { CollectionSlug, PayloadRequest, TaskConfig } from 'payload'
 
 import type { MobilizehubPluginConfig } from '../types/index.js'
 
 import { EmailSendError } from '../adapters/resend-adapter.js'
+import { getCollectionSlugs } from '../utils/collection-slugs.js'
 import { formatFromAddress } from '../utils/email.js'
 import { parseLexicalContent } from '../utils/lexical.js'
 import { generateUnsubscribeToken } from '../utils/unsubscribe-token.js'
-
-/**
- * Resolves collection slugs from plugin config, falling back to defaults.
- */
-function getCollectionSlugs(config: MobilizehubPluginConfig) {
-  return {
-    broadcasts: config.broadcastsOverrides?.slug || 'broadcasts',
-    contacts: config.contactsOverrides?.slug || 'contacts',
-    emails: config.emailsOverrides?.slug || 'emails',
-  }
-}
 
 /**
  * Checks if an email record already exists for a broadcast-contact pair.
@@ -46,12 +36,13 @@ async function checkEmailExists(
  */
 async function ensureUnsubscribeToken(
   req: PayloadRequest,
+  collection: CollectionSlug,
   tokenId: string,
   emailId: number | string,
 ) {
   const existing = await req.payload.findByID({
     id: tokenId,
-    collection: 'emailUnsubscribeTokens',
+    collection,
     disableErrors: true,
     overrideAccess: true,
     req,
@@ -62,7 +53,7 @@ async function ensureUnsubscribeToken(
   }
 
   await req.payload.create({
-    collection: 'emailUnsubscribeTokens',
+    collection,
     data: { id: tokenId, emailId },
     overrideAccess: true,
     req,
@@ -178,7 +169,7 @@ export const createSendEmailTask = (pluginConfig: MobilizehubPluginConfig): Task
         }
 
         await payload.create({
-          collection: 'emailUnsubscribeTokens',
+          collection: collections.emailUnsubscribeTokens,
           data: { id: tokenId, emailId: email.id },
           overrideAccess: true,
           req,
@@ -188,7 +179,7 @@ export const createSendEmailTask = (pluginConfig: MobilizehubPluginConfig): Task
 
         // The previous attempt may have died between the two creates above, or this
         // row may predate unsubscribeTokenId entirely.
-        await ensureUnsubscribeToken(req, tokenId, email.id)
+        await ensureUnsubscribeToken(req, collections.emailUnsubscribeTokens, tokenId, email.id)
 
         if (!email.unsubscribeTokenId) {
           email = await payload.update({

@@ -3,6 +3,7 @@ import type { CollectionAfterChangeHook } from 'payload'
 
 import type { MobilizehubPluginConfig } from '../../../types/index.js'
 
+import { getCollectionSlugs } from '../../../utils/collection-slugs.js'
 import { formatFromAddress } from '../../../utils/email.js'
 import { parseLexicalContent } from '../../../utils/lexical.js'
 
@@ -35,8 +36,8 @@ type AutoresponseConfig = {
 export const createSendAutoresponseHook = (
   pluginConfig: MobilizehubPluginConfig,
 ): CollectionAfterChangeHook => {
-  const formsSlug = pluginConfig.formsOverrides?.slug || 'forms'
-  const contactsSlug = pluginConfig.contactsOverrides?.slug || 'contacts'
+  const formsSlug = getCollectionSlugs(pluginConfig).forms
+  const contactsSlug = getCollectionSlugs(pluginConfig).contacts
 
   return async ({ doc, operation, req }) => {
     // Only process on create
@@ -149,7 +150,10 @@ export const createSendAutoresponseHook = (
 
       logger.info(`Sent autoresponse to ${contactEmail} for form ${formIdValue}`)
     } catch (error) {
-      logger.error(error as Error, 'Error sending autoresponse email')
+      logger.error(
+        { err: error, formsCollection: formsSlug, submission: doc.id },
+        `Autoresponse not sent for form submission ${doc.id}`,
+      )
       // Don't throw - submission should still succeed
     }
 

@@ -3,6 +3,7 @@ import type { CollectionConfig, Field } from 'payload'
 import type { MobilizehubPluginConfig } from '../../types/index.js'
 
 import { authenticated } from '../../access/authenticated.js'
+import { getCollectionSlugs } from '../../utils/collection-slugs.js'
 import { createProcessPetitionSignatureHook } from './hooks/processPetitionSignature.js'
 import { createSendPetitionAutoresponseHook } from './hooks/sendAutoresponse.js'
 
@@ -17,7 +18,7 @@ export const generatePetitionSignaturesCollection = (
         position: 'sidebar',
         readOnly: true,
       },
-      relationTo: petitionSignaturesConfig.petitionsOverrides?.slug || 'petitions',
+      relationTo: getCollectionSlugs(petitionSignaturesConfig).petitions,
       required: true,
     },
     {
@@ -27,7 +28,7 @@ export const generatePetitionSignaturesCollection = (
         position: 'sidebar',
         readOnly: true,
       },
-      relationTo: petitionSignaturesConfig.contactsOverrides?.slug || 'contacts',
+      relationTo: getCollectionSlugs(petitionSignaturesConfig).contacts,
     },
     {
       name: 'createdAt',
@@ -48,7 +49,7 @@ export const generatePetitionSignaturesCollection = (
 
   const config: CollectionConfig = {
     ...(petitionSignaturesConfig.petitionSignaturesOverrides || {}),
-    slug: petitionSignaturesConfig.petitionSignaturesOverrides?.slug || 'petitionSignatures',
+    slug: getCollectionSlugs(petitionSignaturesConfig).petitionSignatures,
     access: {
       // Don't allow creation via admin or API - only via endpoint
       create: () => false,
@@ -62,7 +63,7 @@ export const generatePetitionSignaturesCollection = (
       ...(petitionSignaturesConfig.petitionSignaturesOverrides?.admin || {}),
       defaultColumns: petitionSignaturesConfig.petitionSignaturesOverrides?.admin
         ?.defaultColumns || ['id', 'petition', 'contact', 'createdAt'],
-      hidden: petitionSignaturesConfig.petitionSignaturesOverrides?.admin?.hidden || true,
+      hidden: petitionSignaturesConfig.petitionSignaturesOverrides?.admin?.hidden ?? true,
     },
     fields: petitionSignaturesConfig.petitionSignaturesOverrides?.fields
       ? petitionSignaturesConfig.petitionSignaturesOverrides.fields({ defaultFields })

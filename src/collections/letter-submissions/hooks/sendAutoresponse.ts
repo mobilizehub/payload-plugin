@@ -3,6 +3,7 @@ import type { CollectionAfterChangeHook } from 'payload'
 
 import type { MobilizehubPluginConfig } from '../../../types/index.js'
 
+import { getCollectionSlugs } from '../../../utils/collection-slugs.js'
 import { formatFromAddress } from '../../../utils/email.js'
 import { parseLexicalContent } from '../../../utils/lexical.js'
 
@@ -35,8 +36,8 @@ type AutoresponseConfig = {
 export const createSendLetterAutoresponseHook = (
   pluginConfig: MobilizehubPluginConfig,
 ): CollectionAfterChangeHook => {
-  const lettersSlug = pluginConfig.lettersOverrides?.slug || 'letters'
-  const contactsSlug = pluginConfig.contactsOverrides?.slug || 'contacts'
+  const lettersSlug = getCollectionSlugs(pluginConfig).letters
+  const contactsSlug = getCollectionSlugs(pluginConfig).contacts
 
   return async ({ doc, operation, req }) => {
     // Only process on create
@@ -149,7 +150,10 @@ export const createSendLetterAutoresponseHook = (
 
       logger.info(`Sent autoresponse to ${contactEmail} for letter ${letterIdValue}`)
     } catch (error) {
-      logger.error(error as Error, 'Error sending autoresponse email')
+      logger.error(
+        { err: error, lettersCollection: lettersSlug, submission: doc.id },
+        `Autoresponse not sent for letter submission ${doc.id}`,
+      )
       // Don't throw - submission should still succeed
     }
 

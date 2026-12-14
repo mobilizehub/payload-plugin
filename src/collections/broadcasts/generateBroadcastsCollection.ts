@@ -3,6 +3,7 @@ import type { CollectionConfig, Field } from 'payload'
 import type { MobilizehubPluginConfig } from '../../types/index.js'
 
 import { authenticated } from '../../access/authenticated.js'
+import { getCollectionSlugs } from '../../utils/collection-slugs.js'
 
 export const generateBroadcastsCollection = (broadcastsConfig: MobilizehubPluginConfig) => {
   const defaultFields: Field[] = [
@@ -24,7 +25,7 @@ export const generateBroadcastsCollection = (broadcastsConfig: MobilizehubPlugin
           value: 'sending',
         },
         {
-          label: "Failed",
+          label: 'Failed',
           value: 'failed',
         },
         {
@@ -95,7 +96,7 @@ export const generateBroadcastsCollection = (broadcastsConfig: MobilizehubPlugin
               },
               hasMany: true,
               minRows: 1,
-              relationTo: 'tags',
+              relationTo: getCollectionSlugs(broadcastsConfig).tags,
             },
             {
               name: 'replyTo',
@@ -137,7 +138,13 @@ export const generateBroadcastsCollection = (broadcastsConfig: MobilizehubPlugin
               type: 'ui',
               admin: {
                 components: {
-                  Field: '@mobilizehub/payload-plugin/rsc#MetricsCards',
+                  Field: {
+                    path: '@mobilizehub/payload-plugin/rsc#MetricsCards',
+                    serverProps: {
+                      broadcastsSlug: getCollectionSlugs(broadcastsConfig).broadcasts,
+                      emailsSlug: getCollectionSlugs(broadcastsConfig).emails,
+                    },
+                  },
                 },
               },
             },
@@ -147,7 +154,7 @@ export const generateBroadcastsCollection = (broadcastsConfig: MobilizehubPlugin
               admin: {
                 condition: (_, siblingData) => siblingData?.status !== 'draft',
               },
-              collection: 'emails',
+              collection: getCollectionSlugs(broadcastsConfig).emails,
               on: 'broadcast',
             },
           ],
@@ -186,14 +193,12 @@ export const generateBroadcastsCollection = (broadcastsConfig: MobilizehubPlugin
 
   const config: CollectionConfig = {
     ...(broadcastsConfig.broadcastsOverrides || {}),
-    slug: broadcastsConfig.broadcastsOverrides?.slug || 'broadcasts',
+    slug: getCollectionSlugs(broadcastsConfig).broadcasts,
     access: {
       read: authenticated,
-      update: () => {
-        return {
-          status: { equals: 'draft' },
-        }
-      },
+      // Only drafts are editable, and only by a logged-in user. Returning the
+      // constraint unconditionally would let anyone PATCH a draft.
+      update: ({ req }) => (req.user ? { status: { equals: 'draft' } } : false),
       ...(broadcastsConfig.broadcastsOverrides?.access || {}),
     },
     admin: {
@@ -215,7 +220,7 @@ export const generateBroadcastsCollection = (broadcastsConfig: MobilizehubPlugin
           ],
         },
       },
-      hidden: broadcastsConfig.broadcastsOverrides?.admin?.hidden || false,
+      hidden: broadcastsConfig.broadcastsOverrides?.admin?.hidden ?? false,
       useAsTitle: broadcastsConfig.broadcastsOverrides?.admin?.useAsTitle || 'name',
       ...(broadcastsConfig.broadcastsOverrides?.admin || {}),
     },

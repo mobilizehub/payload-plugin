@@ -3,6 +3,7 @@ import type { CollectionConfig, Field } from 'payload'
 import type { MobilizehubPluginConfig } from '../../types/index.js'
 
 import { authenticated } from '../../access/authenticated.js'
+import { getCollectionSlugs } from '../../utils/collection-slugs.js'
 import { syncStatusFromActivityBeforeChangeHook } from './hooks/sync-status-from-activity.js'
 
 export const generateEmailsCollection = (emailsConfig: MobilizehubPluginConfig) => {
@@ -79,7 +80,7 @@ export const generateEmailsCollection = (emailsConfig: MobilizehubPluginConfig) 
         position: 'sidebar',
         readOnly: true,
       },
-      relationTo: emailsConfig.broadcastsOverrides?.slug || 'broadcasts',
+      relationTo: getCollectionSlugs(emailsConfig).broadcasts,
     },
     {
       name: 'letterSubmission',
@@ -88,7 +89,7 @@ export const generateEmailsCollection = (emailsConfig: MobilizehubPluginConfig) 
         position: 'sidebar',
         readOnly: true,
       },
-      relationTo: emailsConfig.letterSubmissionsOverrides?.slug || 'letterSubmissions',
+      relationTo: getCollectionSlugs(emailsConfig).letterSubmissions,
     },
     {
       name: 'contact',
@@ -97,7 +98,7 @@ export const generateEmailsCollection = (emailsConfig: MobilizehubPluginConfig) 
         position: 'sidebar',
         readOnly: true,
       },
-      relationTo: emailsConfig.contactsOverrides?.slug || 'contacts',
+      relationTo: getCollectionSlugs(emailsConfig).contacts,
     },
 
     {
@@ -194,7 +195,7 @@ export const generateEmailsCollection = (emailsConfig: MobilizehubPluginConfig) 
 
   const config: CollectionConfig = {
     ...(emailsConfig.emailsOverrides || {}),
-    slug: emailsConfig.emailsOverrides?.slug || 'emails',
+    slug: getCollectionSlugs(emailsConfig).emails,
     access: {
       create: () => false,
       delete: () => false,
@@ -204,18 +205,18 @@ export const generateEmailsCollection = (emailsConfig: MobilizehubPluginConfig) 
     },
     admin: {
       ...(emailsConfig.emailsOverrides?.admin || {}),
-      hidden: emailsConfig.emailsOverrides?.admin?.hidden || false,
+      hidden: emailsConfig.emailsOverrides?.admin?.hidden ?? false,
       useAsTitle: emailsConfig.emailsOverrides?.admin?.useAsTitle || 'to',
     },
     fields: emailsConfig.emailsOverrides?.fields
       ? emailsConfig.emailsOverrides.fields({ defaultFields })
       : defaultFields,
     hooks: {
+      ...(emailsConfig.emailsOverrides?.hooks || {}),
       beforeChange: [
         syncStatusFromActivityBeforeChangeHook,
         ...(emailsConfig.emailsOverrides?.hooks?.beforeChange || []),
       ],
-      ...(emailsConfig.emailsOverrides?.hooks || {}),
     },
     // Two workers racing on the same job collapse at insert time, rather than
     // relying on the provider to notice the duplicate.

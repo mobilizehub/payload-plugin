@@ -1,4 +1,4 @@
-import type { Payload, PayloadRequest } from 'payload'
+import type { CollectionSlug, Payload, PayloadRequest } from 'payload'
 
 import crypto from 'crypto'
 
@@ -215,10 +215,11 @@ async function verifyWebhookSignature(
 
 async function findEmailByProviderId(
   req: PayloadRequest,
+  emailsSlug: CollectionSlug,
   providerId: string,
 ): Promise<{ activity?: unknown[]; id: number | string } | null> {
   const result = await req.payload.find({
-    collection: 'emails',
+    collection: emailsSlug,
     limit: 1,
     overrideAccess: true,
     req,
@@ -256,6 +257,7 @@ const SINGLE_OCCURRENCE_ACTIVITY = new Set<EmailActivityType>([
  */
 async function addEmailActivity(
   req: PayloadRequest,
+  emailsSlug: CollectionSlug,
   emailId: number | string,
   currentActivity: undefined | unknown[],
   activityType: EmailActivityType,
@@ -279,7 +281,7 @@ async function addEmailActivity(
 
   await req.payload.update({
     id: emailId,
-    collection: 'emails',
+    collection: emailsSlug,
     data: {
       activity: updatedActivity,
     },
@@ -292,6 +294,7 @@ async function addEmailActivity(
 
 async function handleWebhookEvent(
   req: PayloadRequest,
+  emailsSlug: CollectionSlug,
   eventType: string,
   emailProviderId: string,
   logger: Payload['logger'],
@@ -303,7 +306,7 @@ async function handleWebhookEvent(
     return
   }
 
-  const email = await findEmailByProviderId(req, emailProviderId)
+  const email = await findEmailByProviderId(req, emailsSlug, emailProviderId)
 
   if (!email) {
     // The send task writes providerId only after the provider has accepted the
@@ -318,7 +321,7 @@ async function handleWebhookEvent(
     }
   }
 
-  const recorded = await addEmailActivity(req, email.id, email.activity, activityType)
+  const recorded = await addEmailActivity(req, emailsSlug, email.id, email.activity, activityType)
 
   if (!recorded) {
     logger.info(`Email ${activityType} already recorded: ${emailProviderId}`)
@@ -387,7 +390,7 @@ export const resendAdapter = (opts: ResendAdapterOptions): EmailAdapter => {
       )
     },
 
-    webhookHandler: async (req) => {
+    webhookHandler: async (req, options) => {
       const { payload } = req
       const logger = payload.logger
 
@@ -401,7 +404,14 @@ export const resendAdapter = (opts: ResendAdapterOptions): EmailAdapter => {
           return
         }
 
-        return await handleWebhookEvent(req, webhookPayload.type, emailProviderId, logger)
+        return await handleWebhookEvent(
+          req,
+          // Custom slugs arrive from the plugin's webhook endpoint.
+          options?.emailsSlug ?? 'emails',
+          webhookPayload.type,
+          emailProviderId,
+          logger,
+        )
       } catch (error) {
         logger.error(
           `Resend webhook error: ${error instanceof Error ? error.message : 'Unknown error'}`,

@@ -4,6 +4,8 @@ import z from 'zod'
 
 import type { MobilizehubPluginConfig } from '../types/index.js'
 
+import { getCollectionSlugs } from '../utils/collection-slugs.js'
+
 /**
  * Schema for validating broadcast documents before processing.
  */
@@ -92,6 +94,7 @@ export const createSendBroadcastsTask = (pluginConfig: MobilizehubPluginConfig):
   const TASK_SCHEDULE = pluginConfig.broadcastConfig?.taskSchedule || '*/5 * * * *'
   const BROADCAST_QUEUE_NAME = pluginConfig.broadcastConfig?.broadcastQueueName || 'send-broadcasts'
   const EMAIL_QUEUE_NAME = pluginConfig.broadcastConfig?.emailQueueName || 'send-emails'
+  const collections = getCollectionSlugs(pluginConfig)
 
   return {
     slug: 'send-broadcasts',
@@ -100,7 +103,7 @@ export const createSendBroadcastsTask = (pluginConfig: MobilizehubPluginConfig):
       const logger = payload.logger
 
       const { docs } = await payload.find({
-        collection: 'broadcasts',
+        collection: collections.broadcasts,
         limit: 1,
         overrideAccess: true,
         req,
@@ -121,7 +124,7 @@ export const createSendBroadcastsTask = (pluginConfig: MobilizehubPluginConfig):
         logger.error({ errors: parsed.errors }, `Broadcast ${rawBroadcast.id} validation failed`)
         await payload.update({
           id: rawBroadcast.id,
-          collection: 'broadcasts',
+          collection: collections.broadcasts,
           data: { status: 'failed' },
           overrideAccess: true,
           req,
@@ -133,7 +136,7 @@ export const createSendBroadcastsTask = (pluginConfig: MobilizehubPluginConfig):
       const whereClause = buildContactsWhereClause(broadcast, rawBroadcast)
 
       const { docs: contacts } = await payload.find({
-        collection: 'contacts',
+        collection: collections.contacts,
         limit: BATCH_SIZE,
         overrideAccess: true,
         req,
@@ -148,7 +151,7 @@ export const createSendBroadcastsTask = (pluginConfig: MobilizehubPluginConfig):
         )
         await payload.update({
           id: broadcast.id,
-          collection: 'broadcasts',
+          collection: collections.broadcasts,
           data: { status: 'sent' },
           overrideAccess: true,
           req,
@@ -170,7 +173,7 @@ export const createSendBroadcastsTask = (pluginConfig: MobilizehubPluginConfig):
 
       await payload.update({
         id: broadcast.id,
-        collection: 'broadcasts',
+        collection: collections.broadcasts,
         data: {
           meta: {
             lastProcessedContactId: getLastContactId(contacts[contacts.length - 1]),

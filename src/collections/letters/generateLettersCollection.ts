@@ -7,10 +7,11 @@ import { createNameField } from '../../fields/name.js'
 import { createPublishedAtField } from '../../fields/publishedAt.js'
 import { createSlugField } from '../../fields/slug.js'
 import { createStatusField } from '../../fields/status.js'
+import { getCollectionSlugs } from '../../utils/collection-slugs.js'
 import { isValidEmail } from '../../utils/email.js'
 
 export const generateLettersCollection = (lettersConfig: MobilizehubPluginConfig) => {
-  const lettersSlug = lettersConfig.lettersOverrides?.slug || 'letters'
+  const lettersSlug = getCollectionSlugs(lettersConfig).letters
 
   const defaultFields: Field[] = [
     createStatusField(),
@@ -178,7 +179,7 @@ export const generateLettersCollection = (lettersConfig: MobilizehubPluginConfig
                 description: 'Tag all contacts who send this letter with these tags.',
               },
               hasMany: true,
-              relationTo: lettersConfig.tagsOverrides?.slug || 'tags',
+              relationTo: getCollectionSlugs(lettersConfig).tags,
             },
             {
               name: 'autoresponse',
@@ -243,7 +244,7 @@ export const generateLettersCollection = (lettersConfig: MobilizehubPluginConfig
             {
               name: 'letterSubmissions',
               type: 'join',
-              collection: lettersConfig.letterSubmissionsOverrides?.slug || 'letterSubmissions',
+              collection: getCollectionSlugs(lettersConfig).letterSubmissions,
               on: 'letter',
             },
           ],
@@ -268,7 +269,7 @@ export const generateLettersCollection = (lettersConfig: MobilizehubPluginConfig
         'slug',
         'status',
       ],
-      hidden: lettersConfig.lettersOverrides?.admin?.hidden || false,
+      hidden: lettersConfig.lettersOverrides?.admin?.hidden ?? false,
       useAsTitle: lettersConfig.lettersOverrides?.admin?.useAsTitle || 'name',
     },
     fields: lettersConfig.lettersOverrides?.fields

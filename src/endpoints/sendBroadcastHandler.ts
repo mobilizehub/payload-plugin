@@ -1,6 +1,11 @@
 import type { PayloadHandler, PayloadRequest, Where } from 'payload'
 
 import { ErrorCodes, errorResponse, successResponse } from '../utils/api-response.js'
+import {
+  type CollectionSlugOverrides,
+  type CollectionSlugs,
+  getCollectionSlugs,
+} from '../utils/collection-slugs.js'
 
 type SendBroadcastBody = {
   broadcastId?: unknown
@@ -31,12 +36,13 @@ function validateRequestBody(
  */
 async function findBroadcastById(
   req: PayloadRequest,
+  slugs: CollectionSlugs,
   broadcastId: number | string,
 ): Promise<Broadcast | null> {
   try {
     const broadcast = await req.payload.findByID({
       id: broadcastId,
-      collection: 'broadcasts',
+      collection: slugs.broadcasts,
       overrideAccess: true,
       req,
     })
@@ -70,7 +76,11 @@ function buildContactsWhereClause(broadcast: Broadcast): Where {
  * counting eligible contacts, and updating the status to 'sending'. The actual
  * email delivery is handled by the send-broadcasts scheduled task.
  */
-export const sendBroadcastHandler = (): PayloadHandler => {
+export const sendBroadcastHandler = (
+  pluginConfig: CollectionSlugOverrides = {},
+): PayloadHandler => {
+  const slugs = getCollectionSlugs(pluginConfig)
+
   return async (req) => {
     const { payload } = req
     const logger = payload.logger
@@ -94,7 +104,7 @@ export const sendBroadcastHandler = (): PayloadHandler => {
 
       const { broadcastId } = validation
 
-      const broadcast = await findBroadcastById(req, broadcastId)
+      const broadcast = await findBroadcastById(req, slugs, broadcastId)
 
       if (!broadcast) {
         logger.error(`Broadcast ${broadcastId} not found`)
@@ -115,13 +125,13 @@ export const sendBroadcastHandler = (): PayloadHandler => {
       const whereClause = buildContactsWhereClause(broadcast)
 
       const contactsCount = await payload.db.count({
-        collection: 'contacts',
+        collection: slugs.contacts,
         where: whereClause,
       })
 
       await payload.update({
         id: broadcastId,
-        collection: 'broadcasts',
+        collection: slugs.broadcasts,
         data: {
           meta: {
             contactsCount: contactsCount.totalDocs,

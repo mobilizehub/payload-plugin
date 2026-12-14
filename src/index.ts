@@ -37,7 +37,7 @@ export const mobilizehubPlugin =
       generateContactsCollection(pluginOptions),
       generateBroadcastsCollection(pluginOptions),
       generateEmailsCollection(pluginOptions),
-      generateUnsubscribeTokensCollection(),
+      generateUnsubscribeTokensCollection(pluginOptions),
       generateFormSubmissionsCollection(pluginOptions),
       generateFormsCollection(pluginOptions),
       generatePetitionSignaturesCollection(pluginOptions),
@@ -56,7 +56,7 @@ export const mobilizehubPlugin =
 
     const endpoints: Endpoint[] = [
       {
-        handler: sendBroadcastHandler(),
+        handler: sendBroadcastHandler(pluginOptions),
         method: 'post',
         path: '/send-broadcast',
       },
@@ -66,7 +66,7 @@ export const mobilizehubPlugin =
         path: '/send-test-email',
       },
       {
-        handler: unsubscribeHandler(),
+        handler: unsubscribeHandler(pluginOptions),
         method: 'post',
         path: '/unsubscribe',
       },

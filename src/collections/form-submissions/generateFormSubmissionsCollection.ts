@@ -3,6 +3,7 @@ import type { CollectionConfig, Field } from 'payload'
 import type { MobilizehubPluginConfig } from '../../types/index.js'
 
 import { authenticated } from '../../access/authenticated.js'
+import { getCollectionSlugs } from '../../utils/collection-slugs.js'
 import { createProcessFormSubmissionHook } from './hooks/processFormSubmission.js'
 import { createSendAutoresponseHook } from './hooks/sendAutoresponse.js'
 
@@ -17,7 +18,7 @@ export const generateFormSubmissionsCollection = (
         position: 'sidebar',
         readOnly: true,
       },
-      relationTo: 'forms',
+      relationTo: getCollectionSlugs(formSubmissionsConfig).forms,
       required: true,
     },
     {
@@ -27,7 +28,7 @@ export const generateFormSubmissionsCollection = (
         position: 'sidebar',
         readOnly: true,
       },
-      relationTo: 'contacts',
+      relationTo: getCollectionSlugs(formSubmissionsConfig).contacts,
     },
     {
       name: 'createdAt',
@@ -46,7 +47,7 @@ export const generateFormSubmissionsCollection = (
 
   const config: CollectionConfig = {
     ...(formSubmissionsConfig.formSubmissionsOverrides || {}),
-    slug: formSubmissionsConfig.formSubmissionsOverrides?.slug || 'formSubmissions',
+    slug: getCollectionSlugs(formSubmissionsConfig).formSubmissions,
     access: {
       create: () => false,
       read: authenticated,
@@ -55,7 +56,7 @@ export const generateFormSubmissionsCollection = (
     },
     admin: {
       ...(formSubmissionsConfig.formSubmissionsOverrides?.admin || {}),
-      hidden: formSubmissionsConfig.formSubmissionsOverrides?.admin?.hidden || true,
+      hidden: formSubmissionsConfig.formSubmissionsOverrides?.admin?.hidden ?? true,
     },
     fields: formSubmissionsConfig.formSubmissionsOverrides?.fields
       ? formSubmissionsConfig.formSubmissionsOverrides.fields({ defaultFields })

@@ -3,6 +3,7 @@ import type { CollectionAfterChangeHook } from 'payload'
 
 import type { MobilizehubPluginConfig } from '../../../types/index.js'
 
+import { getCollectionSlugs } from '../../../utils/collection-slugs.js'
 import { formatFromAddress } from '../../../utils/email.js'
 import { parseLexicalContent } from '../../../utils/lexical.js'
 
@@ -35,8 +36,8 @@ type AutoresponseConfig = {
 export const createSendPetitionAutoresponseHook = (
   pluginConfig: MobilizehubPluginConfig,
 ): CollectionAfterChangeHook => {
-  const petitionsSlug = pluginConfig.petitionsOverrides?.slug || 'petitions'
-  const contactsSlug = pluginConfig.contactsOverrides?.slug || 'contacts'
+  const petitionsSlug = getCollectionSlugs(pluginConfig).petitions
+  const contactsSlug = getCollectionSlugs(pluginConfig).contacts
 
   return async ({ doc, operation, req }) => {
     // Only process on create
@@ -149,7 +150,10 @@ export const createSendPetitionAutoresponseHook = (
 
       logger.info(`Sent autoresponse to ${contactEmail} for petition ${petitionIdValue}`)
     } catch (error) {
-      logger.error(error as Error, 'Error sending autoresponse email')
+      logger.error(
+        { err: error, petitionsCollection: petitionsSlug, submission: doc.id },
+        `Autoresponse not sent for petition signature ${doc.id}`,
+      )
       // Don't throw - signature should still succeed
     }
 

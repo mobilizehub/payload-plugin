@@ -2,6 +2,8 @@ import type { CollectionBeforeChangeHook } from 'payload'
 
 import type { MobilizehubPluginConfig } from '../../../types/index.js'
 
+import { getCollectionSlugs } from '../../../utils/collection-slugs.js'
+
 /**
  * Contact field mapping from petition signature data to contact fields.
  */
@@ -49,8 +51,8 @@ function extractContactData(
 export const createProcessPetitionSignatureHook = (
   pluginConfig: MobilizehubPluginConfig,
 ): CollectionBeforeChangeHook => {
-  const contactsSlug = pluginConfig.contactsOverrides?.slug || 'contacts'
-  const petitionsSlug = pluginConfig.petitionsOverrides?.slug || 'petitions'
+  const contactsSlug = getCollectionSlugs(pluginConfig).contacts
+  const petitionsSlug = getCollectionSlugs(pluginConfig).petitions
 
   return async ({ data, operation, req }) => {
     // Only process on creation
@@ -76,6 +78,9 @@ export const createProcessPetitionSignatureHook = (
       logger.info('Petition signature has no email, skipping contact creation')
       return data
     }
+
+    // Which part of processing is running, so a failure can be traced.
+    let step = 'finding the contact'
 
     try {
       // Extract contact fields from signature
@@ -106,6 +111,8 @@ export const createProcessPetitionSignatureHook = (
           }
         }
 
+        step = 'updating the contact'
+
         await payload.update({
           id: existingContact.id,
           collection: contactsSlug,
@@ -118,6 +125,7 @@ export const createProcessPetitionSignatureHook = (
         logger.info(`Updated contact ${contactId} from petition signature`)
       } else {
         // Create new contact
+        step = 'creating the contact'
         const newContact = await payload.create({
           collection: contactsSlug,
           data: contactData,
@@ -138,6 +146,7 @@ export const createProcessPetitionSignatureHook = (
       }
 
       // Get petition to check for tags
+      step = 'reading the petition'
       const petition = await payload.findByID({
         id: petitionIdValue,
         collection: petitionsSlug,
@@ -154,6 +163,7 @@ export const createProcessPetitionSignatureHook = (
         )
 
         // Fetch current contact to get up-to-date tags
+        step = "reading the contact's tags"
         const currentContact = await payload.findByID({
           id: contactId,
           collection: contactsSlug,
@@ -177,6 +187,7 @@ export const createProcessPetitionSignatureHook = (
           const mergedTags = [...existingTagIds, ...newTagIds]
 
           // Update contact with merged tags
+          step = "applying the petition's tags to the contact"
           await payload.update({
             id: contactId,
             collection: contactsSlug,
@@ -197,7 +208,16 @@ export const createProcessPetitionSignatureHook = (
         contact: contactId,
       }
     } catch (error) {
-      logger.error(error as Error, 'Error processing petition signature')
+      logger.error(
+        {
+          contactsCollection: contactsSlug,
+          err: error,
+          petition: data.petition,
+          petitionsCollection: petitionsSlug,
+          step,
+        },
+        `Petition signature saved without a linked contact: failed while ${step}`,
+      )
       // Don't throw - we don't want to fail the signature
       return data
     }

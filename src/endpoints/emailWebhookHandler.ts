@@ -4,6 +4,7 @@ import type { PayloadHandler } from 'payload'
 import type { MobilizehubPluginConfig } from '../types/index.js'
 
 import { ErrorCodes, errorResponse, successResponse } from '../utils/api-response.js'
+import { type CollectionSlugOverrides, getCollectionSlugs } from '../utils/collection-slugs.js'
 
 /**
  * Creates the email webhook endpoint handler.
@@ -12,8 +13,10 @@ import { ErrorCodes, errorResponse, successResponse } from '../utils/api-respons
  * processing to the configured email adapter's webhookHandler.
  */
 export const emailWebhookHandler = (
-  config: Pick<MobilizehubPluginConfig, 'email'>,
+  config: CollectionSlugOverrides & Pick<MobilizehubPluginConfig, 'email'>,
 ): PayloadHandler => {
+  const { emails: emailsSlug } = getCollectionSlugs(config)
+
   return async (req) => {
     const { payload } = req
     const logger = payload.logger
@@ -30,7 +33,7 @@ export const emailWebhookHandler = (
         )
       }
 
-      const result = await adapter.webhookHandler(req)
+      const result = await adapter.webhookHandler(req, { emailsSlug })
 
       // Providers redeliver on any non-2xx, so an adapter returning an error
       // status is asking for another attempt at an event it cannot process yet.

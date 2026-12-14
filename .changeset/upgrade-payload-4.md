@@ -14,3 +14,14 @@ Payload 4 checks access control on Local API calls by default, which broke every
 - Unsubscribe links failing
 - Resend delivery webhooks not updating email status
 - The broadcast metrics card failing to load
+
+Security and correctness fixes, which also affected Payload 3:
+
+- **Security:** logged-out requests could edit draft broadcasts through the REST and GraphQL APIs. Editing a draft now requires a logged-in user.
+- Renaming a collection with `*Overrides.slug` now works throughout the plugin: relationships, joins, endpoints, jobs, the metrics card and the Resend webhook handler. Previously many of them still used the default slugs.
+- A custom `beforeChange` hook in `emailsOverrides.hooks` no longer removes the hook that keeps an email's status in sync with its activity.
+- `admin.hidden: false` is now respected on the tags, form submissions, petition signatures and letter submissions collections, which were always hidden.
+- The `slug` field is now generated from `name` when it's left blank. It used to read a nonexistent `title` field, after validation had already rejected the empty slug.
+- When a submission is saved but creating or tagging its contact fails, the log now says which step failed and which collections were involved.
+
+Email adapters' `webhookHandler` now receives a second argument, `{ emailsSlug }`, with the emails collection's slug. It's optional, so existing adapters keep working. Adapters that update email documents should use it instead of `'emails'`.

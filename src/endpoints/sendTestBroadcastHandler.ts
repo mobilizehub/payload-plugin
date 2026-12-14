@@ -4,6 +4,11 @@ import type { PayloadHandler, PayloadRequest } from 'payload'
 import type { EmailMessage, MobilizehubPluginConfig } from '../types/index.js'
 
 import { ErrorCodes, errorResponse, successResponse } from '../utils/api-response.js'
+import {
+  type CollectionSlugOverrides,
+  type CollectionSlugs,
+  getCollectionSlugs,
+} from '../utils/collection-slugs.js'
 import { formatFromAddress } from '../utils/email.js'
 import { parseLexicalContent } from '../utils/lexical.js'
 
@@ -102,6 +107,7 @@ function validateBroadcastFields(
  */
 async function sendTestEmail(
   req: PayloadRequest,
+  slugs: CollectionSlugs,
   broadcastId: number,
   testEmail: string,
   emailConfig: MobilizehubPluginConfig['email'],
@@ -111,7 +117,7 @@ async function sendTestEmail(
 
   const broadcast = (await payload.findByID({
     id: broadcastId,
-    collection: 'broadcasts',
+    collection: slugs.broadcasts,
     overrideAccess: true,
     req,
   })) as Broadcast | null
@@ -167,7 +173,7 @@ async function sendTestEmail(
  * required fields before rendering and sending.
  */
 export const sendTestEmailHandler = (
-  config: Pick<MobilizehubPluginConfig, 'email'>,
+  config: CollectionSlugOverrides & Pick<MobilizehubPluginConfig, 'email'>,
 ): PayloadHandler => {
   return async (req) => {
     const { payload } = req
@@ -189,7 +195,13 @@ export const sendTestEmailHandler = (
         return errorResponse(validation.code, validation.error, 400)
       }
 
-      return await sendTestEmail(req, validation.broadcastId, validation.testEmail, config.email)
+      return await sendTestEmail(
+        req,
+        getCollectionSlugs(config),
+        validation.broadcastId,
+        validation.testEmail,
+        config.email,
+      )
     } catch (error) {
       logger.error(error as Error, 'Error sending test email')
       return errorResponse(ErrorCodes.INTERNAL_ERROR, 'Error sending test email', 500)

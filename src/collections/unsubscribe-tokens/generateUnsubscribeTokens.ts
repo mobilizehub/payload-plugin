@@ -1,6 +1,8 @@
 import type { CollectionConfig, Field } from 'payload'
 
-export const generateUnsubscribeTokensCollection = () => {
+import { type CollectionSlugOverrides, getCollectionSlugs } from '../../utils/collection-slugs.js'
+
+export const generateUnsubscribeTokensCollection = (pluginConfig: CollectionSlugOverrides = {}) => {
   const defaultFields: Field[] = [
     {
       name: 'id',
@@ -11,7 +13,7 @@ export const generateUnsubscribeTokensCollection = () => {
     {
       name: 'emailId',
       type: 'relationship',
-      relationTo: 'emails',
+      relationTo: getCollectionSlugs(pluginConfig).emails,
     },
     {
       name: 'expiresAt',
@@ -20,7 +22,7 @@ export const generateUnsubscribeTokensCollection = () => {
   ]
 
   const config: CollectionConfig = {
-    slug: 'emailUnsubscribeTokens',
+    slug: getCollectionSlugs(pluginConfig).emailUnsubscribeTokens,
     access: {
       create: () => false,
       delete: () => false,
