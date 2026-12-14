@@ -12,12 +12,13 @@ A comprehensive email advocacy and contact management plugin for [Payload CMS](h
 - Contact database with tag-based segmentation and opt-in management
 - Email broadcast campaigns with draft-to-sent workflow and audience targeting
 - Forms and form submissions for collecting and managing user responses
+- Petitions with signature goals
 - Letter campaigns that email a contact's letter to a named target, with an editable body
 - Background task processing for scalable email delivery
 - Webhook integration for delivery status tracking (delivered, bounced, opened, clicked)
 - Secure unsubscribe tokens with HMAC-SHA256 signing
 - Pluggable email adapter system with built-in Resend support
-- `createContentCollection` helper for defining your own content collections with a consistent status/settings/content structure
+- `createContentCollection` helper for defining your own content collections with the same layout as the plugin's: `name` at the top, `status`, `slug` and `publishedAt` in the sidebar, then a Content tab
 
 ## Installation
 
@@ -28,6 +29,27 @@ yarn add @mobilizehub/payload-plugin
 # or
 pnpm add @mobilizehub/payload-plugin
 ```
+
+## Turning off petitions and letters
+
+Forms are always on. Petitions and letters can each be turned off:
+
+```ts
+mobilizehubPlugin({
+  petitions: false,
+  letters: false,
+})
+```
+
+This leaves out their collections, submission collections and endpoints. With letters off, the
+emails collection has no `letterSubmission` field.
+
+## Confirmation redirects
+
+After a contact submits a form, signs a petition or sends a letter, they see either the action's
+confirmation message or a redirect. A redirect is a URL: a path on your site, such as `/thank-you`,
+or a full `http://` or `https://` URL. The endpoint returns it unchanged as
+`confirmation.redirect`.
 
 ## Overriding the emails collection
 
@@ -135,6 +157,16 @@ The plugin's own runtime dependencies, `zod` and `i18n-iso-countries`, install w
 Follow Payload's "3.0 to 4.0" migration guide in its documentation. On an existing SQL database, run
 its predefined array and block row-ID migration before the ordinary schema migration. The plugin's collections use blocks (contact fields) and arrays (email activity), so this
 applies to every site that uses the plugin.
+
+This release also makes breaking changes to the plugin's own collections:
+
+- **Redirects are URL-only.** Forms, petitions and letters no longer have the `type` (internal link
+  or custom URL) and `reference` fields. Before upgrading, re-enter any redirect that points at a
+  document as a URL in the `url` field, because the migration drops those columns.
+- **`createContentCollection` has a new layout.** `name` is a top-level field, and `status`, `slug`
+  and `publishedAt` are in the sidebar; there's no Settings tab. New options: `sidebarFields`,
+  `tabs` (shown after Content), `labels` and `hierarchy` (off by default). The database schema
+  doesn't change, because tabs don't affect it.
 
 ### Development
 

@@ -82,15 +82,19 @@ export const generateEmailsCollection = (emailsConfig: MobilizehubPluginConfig) 
       },
       relationTo: getCollectionSlugs(emailsConfig).broadcasts,
     },
-    {
-      name: 'letterSubmission',
-      type: 'relationship',
-      admin: {
-        position: 'sidebar',
-        readOnly: true,
-      },
-      relationTo: getCollectionSlugs(emailsConfig).letterSubmissions,
-    },
+    ...(emailsConfig.letters === false
+      ? []
+      : [
+          {
+            name: 'letterSubmission',
+            type: 'relationship',
+            admin: {
+              position: 'sidebar',
+              readOnly: true,
+            },
+            relationTo: getCollectionSlugs(emailsConfig).letterSubmissions,
+          } satisfies Field,
+        ]),
     {
       name: 'contact',
       type: 'relationship',

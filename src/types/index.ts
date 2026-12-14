@@ -197,6 +197,13 @@ export type MobilizehubPluginConfig = {
     maxBodyLength?: number
   }
   /**
+   * Set to false to turn off letters: no letters or letter submissions
+   * collections, no submission endpoint, and no link from emails to letter
+   * submissions.
+   * @default true
+   */
+  letters?: boolean
+  /**
    * Overrides for the letters collection
    */
   lettersOverrides?: CollectionOverride
@@ -204,6 +211,12 @@ export type MobilizehubPluginConfig = {
    * Overrides for the letter submissions collection
    */
   letterSubmissionsOverrides?: CollectionOverride
+  /**
+   * Set to false to turn off petitions: no petitions or petition signatures
+   * collections, and no signature endpoint.
+   * @default true
+   */
+  petitions?: boolean
   /**
    * Overrides for the petition signatures collection
    */

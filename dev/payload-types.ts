@@ -388,8 +388,8 @@ export interface User {
  */
 export interface Page {
   id: number;
-  status?: ('draft' | 'published') | null;
   name: string;
+  status?: ('draft' | 'published') | null;
   slug: string;
   publishedAt?: string | null;
   blocks?: (ContentBlock | HeroBlock)[] | null;
@@ -766,8 +766,8 @@ export interface FormSubmission {
  */
 export interface Form {
   id: number;
-  status?: ('draft' | 'published') | null;
   name: string;
+  status?: ('draft' | 'published') | null;
   slug: string;
   publishedAt?: string | null;
   headline?: string | null;
@@ -797,11 +797,9 @@ export interface Form {
    */
   confirmationType?: ('message' | 'redirect') | null;
   confirmationMessage?: LexicalRichText<LexicalNodes_A61051A9> | null;
-  type?: ('reference' | 'custom') | null;
-  reference?: {
-    relationTo: 'forms';
-    value: number | Form;
-  } | null;
+  /**
+   * A path on this site, such as /thank-you, or a full URL.
+   */
   url?: string | null;
   /**
    * Tag all contacts submitted via this form with these tags.
@@ -1094,8 +1092,8 @@ export interface LetterSubmission {
  */
 export interface Letter {
   id: number;
-  status?: ('draft' | 'published') | null;
   name: string;
+  status?: ('draft' | 'published') | null;
   slug: string;
   publishedAt?: string | null;
   headline?: string | null;
@@ -1146,11 +1144,9 @@ export interface Letter {
    */
   confirmationType?: ('message' | 'redirect') | null;
   confirmationMessage?: LexicalRichText<LexicalNodes_A61051A9> | null;
-  type?: ('reference' | 'custom') | null;
-  reference?: {
-    relationTo: 'letters';
-    value: number | Letter;
-  } | null;
+  /**
+   * A path on this site, such as /thank-you, or a full URL.
+   */
   url?: string | null;
   /**
    * Tag all contacts who send this letter with these tags.
@@ -1240,8 +1236,8 @@ export interface PetitionSignature {
  */
 export interface Petition {
   id: number;
-  status?: ('draft' | 'published') | null;
   name: string;
+  status?: ('draft' | 'published') | null;
   slug: string;
   publishedAt?: string | null;
   headline?: string | null;
@@ -1283,11 +1279,9 @@ export interface Petition {
    */
   confirmationType?: ('message' | 'redirect') | null;
   confirmationMessage?: LexicalRichText<LexicalNodes_A61051A9> | null;
-  type?: ('reference' | 'custom') | null;
-  reference?: {
-    relationTo: 'petitions';
-    value: number | Petition;
-  } | null;
+  /**
+   * A path on this site, such as /thank-you, or a full URL.
+   */
   url?: string | null;
   /**
    * Tag all contacts who sign this petition with these tags.
@@ -1614,8 +1608,8 @@ export interface MediaSelect<T extends boolean = true> {
  * via the `definition` "pages_select".
  */
 export interface PagesSelect<T extends boolean = true> {
-  status?: T;
   name?: T;
+  status?: T;
   slug?: T;
   publishedAt?: T;
   blocks?:
@@ -1769,8 +1763,8 @@ export interface FormSubmissionsSelect<T extends boolean = true> {
  * via the `definition` "forms_select".
  */
 export interface FormsSelect<T extends boolean = true> {
-  status?: T;
   name?: T;
+  status?: T;
   slug?: T;
   publishedAt?: T;
   headline?: T;
@@ -1871,8 +1865,6 @@ export interface FormsSelect<T extends boolean = true> {
   submitButtonLabel?: T;
   confirmationType?: T;
   confirmationMessage?: T;
-  type?: T;
-  reference?: T;
   url?: T;
   tags?: T;
   autoresponse?:
@@ -1910,8 +1902,8 @@ export interface PetitionSignaturesSelect<T extends boolean = true> {
  * via the `definition` "petitions_select".
  */
 export interface PetitionsSelect<T extends boolean = true> {
-  status?: T;
   name?: T;
+  status?: T;
   slug?: T;
   publishedAt?: T;
   headline?: T;
@@ -2015,8 +2007,6 @@ export interface PetitionsSelect<T extends boolean = true> {
   submitButtonLabel?: T;
   confirmationType?: T;
   confirmationMessage?: T;
-  type?: T;
-  reference?: T;
   url?: T;
   tags?: T;
   autoresponse?:
@@ -2058,8 +2048,8 @@ export interface LetterSubmissionsSelect<T extends boolean = true> {
  * via the `definition` "letters_select".
  */
 export interface LettersSelect<T extends boolean = true> {
-  status?: T;
   name?: T;
+  status?: T;
   slug?: T;
   publishedAt?: T;
   headline?: T;
@@ -2166,8 +2156,6 @@ export interface LettersSelect<T extends boolean = true> {
   submitButtonLabel?: T;
   confirmationType?: T;
   confirmationMessage?: T;
-  type?: T;
-  reference?: T;
   url?: T;
   tags?: T;
   autoresponse?:

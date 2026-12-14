@@ -522,6 +522,52 @@ describe('Plugin integration tests', () => {
       expect(typeof linked === 'object' ? linked?.id : linked).toBe(contacts[0].id)
     })
 
+    it("a form set to redirect returns the form's URL", async () => {
+      const suffix = Date.now()
+
+      const form = await payload.create({
+        collection: 'forms',
+        data: {
+          name: `Redirect form ${suffix}`,
+          slug: `redirect-form-${suffix}`,
+          confirmationType: 'redirect',
+          contactFields: contactContactFields,
+          status: 'published',
+          url: '/thank-you',
+        },
+        overrideAccess: true,
+      })
+
+      const handler = formSubmissionHandler({} as MobilizehubPluginConfig)
+      const response = await handler(
+        await anonymousRequest({
+          data: { email: `redirect-${suffix}@example.com`, firstName: 'Rae' },
+          formId: form.id,
+        }),
+      )
+      const body = (await response.json()) as { data: { confirmation: unknown } }
+
+      expect(response.status).toBe(201)
+      expect(body.data.confirmation).toEqual({ type: 'redirect', redirect: '/thank-you' })
+    })
+
+    it('rejects a redirect form without a safe URL', async () => {
+      const create = (url?: string) =>
+        payload.create({
+          collection: 'forms',
+          data: {
+            name: `Bad redirect ${Date.now()}`,
+            confirmationType: 'redirect',
+            status: 'draft',
+            url,
+          } as never,
+          overrideAccess: true,
+        })
+
+      await expect(create('javascript:alert(1)')).rejects.toThrow()
+      await expect(create()).rejects.toThrow()
+    })
+
     it('a petition signature creates a contact and applies the petition tags', async () => {
       const suffix = Date.now()
       const contactEmail = `petition-${suffix}@example.com`

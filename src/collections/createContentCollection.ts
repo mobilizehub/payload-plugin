@@ -1,4 +1,4 @@
-import type { CollectionConfig, Field } from 'payload'
+import type { CollectionConfig, Field, Tab } from 'payload'
 
 import type { CollectionOverride } from '../types/index.js'
 
@@ -13,54 +13,83 @@ export type CreateContentCollectionOptions = {
    */
   contentFields: Field[]
   /**
+   * Payload's hierarchy (parent/child documents). Off by default.
+   * @default false
+   */
+  hierarchy?: CollectionConfig['hierarchy']
+  /**
+   * Labels for the collection.
+   */
+  labels?: CollectionConfig['labels']
+  /**
    * Optional overrides for the collection config, including a fields callback
    * that receives the default fields and returns a new set.
    */
   overrides?: CollectionOverride
   /**
+   * Extra fields shown in the sidebar, below status, slug and publishedAt.
+   */
+  sidebarFields?: Field[]
+  /**
    * The collection slug.
    */
   slug: string
+  /**
+   * Extra tabs shown after the Content tab.
+   */
+  tabs?: Tab[]
 }
 
 /**
- * Creates a Payload collection config with the same tab structure used by the
- * plugin's petitions and forms collections:
+ * Puts a field in the sidebar. Only top-level fields can be placed there.
+ */
+const inSidebar = (field: Field): Field =>
+  'name' in field || field.type === 'row' || field.type === 'collapsible'
+    ? ({ ...field, admin: { ...field.admin, position: 'sidebar' } } as Field)
+    : field
+
+/**
+ * Creates a Payload collection config with the structure used by the plugin's
+ * forms, petitions and letters collections:
  *
- * - Sidebar: status field
- * - Settings tab: name, slug, publishedAt
- * - Content tab: caller-supplied contentFields
+ * - Main area: name, then a Content tab followed by any extra tabs
+ * - Sidebar: status, slug, publishedAt, then any sidebarFields
+ *
+ * `name` and `slug` are top-level fields, which Payload's hierarchy feature
+ * needs in order to find them.
  *
  * @example
  * createContentCollection({
  *   slug: 'pages',
  *   contentFields: [{ name: 'blocks', type: 'blocks', blocks: [...] }],
+ *   tabs: [{ label: 'SEO', fields: [...] }],
  * })
  */
 export const createContentCollection = ({
   slug,
   contentFields,
+  hierarchy = false,
+  labels,
   overrides,
+  sidebarFields = [],
+  tabs = [],
 }: CreateContentCollectionOptions): CollectionConfig => {
   const defaultFields: Field[] = [
+    createNameField(),
     createStatusField(),
+    createSlugField(),
+    inSidebar(createPublishedAtField()),
+    ...sidebarFields.map(inSidebar),
     {
       type: 'tabs',
-      tabs: [
-        {
-          fields: [createNameField(), createSlugField(), createPublishedAtField()],
-          label: 'Settings',
-        },
-        {
-          fields: contentFields,
-          label: 'Content',
-        },
-      ],
+      tabs: [{ fields: contentFields, label: 'Content' }, ...tabs],
     },
   ]
 
   return {
+    hierarchy,
     ...(overrides || {}),
+    ...(labels || overrides?.labels ? { labels: { ...labels, ...overrides?.labels } } : {}),
     slug: overrides?.slug || slug,
     access: {
       read: () => true,

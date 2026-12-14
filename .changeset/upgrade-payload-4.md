@@ -25,3 +25,10 @@ Security and correctness fixes, which also affected Payload 3:
 - When a submission is saved but creating or tagging its contact fails, the log now says which step failed and which collections were involved.
 
 Email adapters' `webhookHandler` now receives a second argument, `{ emailsSlug }`, with the emails collection's slug. It's optional, so existing adapters keep working. Adapters that update email documents should use it instead of `'emails'`.
+
+Forms, petitions and letters now share one implementation, so each fix above applies to all three. Other changes:
+
+- **Breaking:** redirects are URL-only. The `type` (internal link or custom URL) and `reference` fields are removed from forms, petitions and letters, and their columns are dropped. Before upgrading, re-enter any redirect that points at a document as a URL. Redirect URLs must be a site path, such as `/thank-you`, or an `http(s)` URL. A custom URL also no longer needs a reference set before it's used.
+- **Breaking:** `createContentCollection` has a new layout. `name` is a top-level field, and `status`, `slug` and `publishedAt` are in the sidebar, replacing the Settings tab. It takes new `sidebarFields`, `tabs`, `labels` and `hierarchy` (off by default) options. The database schema doesn't change.
+- New `petitions: false` and `letters: false` options leave out those collections and their endpoints.
+- `beforeChange` and `afterChange` hooks in `petitionSignaturesOverrides` and `letterSubmissionsOverrides` no longer replace the plugin's hooks. Replacing them stopped contacts being created and tagged, autoresponses being sent and letters being delivered.

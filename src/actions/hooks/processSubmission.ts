@@ -1,11 +1,13 @@
 import type { CollectionBeforeChangeHook } from 'payload'
 
-import type { MobilizehubPluginConfig } from '../../../types/index.js'
+import type { MobilizehubPluginConfig } from '../../types/index.js'
+import type { ActionDefinition } from '../definitions.js'
 
-import { getCollectionSlugs } from '../../../utils/collection-slugs.js'
+import { getCollectionSlugs } from '../../utils/collection-slugs.js'
+import { relationID } from '../definitions.js'
 
 /**
- * Contact field mapping from form submission data to contact fields.
+ * Submission data keys that are copied onto the contact.
  */
 const CONTACT_FIELD_MAP = [
   'email',
@@ -24,7 +26,7 @@ const CONTACT_FIELD_MAP = [
 type ContactFieldName = (typeof CONTACT_FIELD_MAP)[number]
 
 /**
- * Extracts contact-related fields from form submission data.
+ * Extracts contact-related fields from submission data.
  */
 function extractContactData(
   submissionData: Record<string, unknown>,
@@ -41,21 +43,23 @@ function extractContactData(
 }
 
 /**
- * Creates the form submission processing hook.
+ * Creates the hook that processes a new submission for an action.
  *
- * This hook:
- * 1. Creates or updates a contact based on submission data
- * 2. Applies form tags to the contact
+ * It:
+ * 1. Creates or updates a contact from the submission data
+ * 2. Applies the action's tags to the contact
  * 3. Links the submission to the contact by returning modified data
+ *
+ * Failures are logged, never thrown, so the submission is still saved.
  */
-export const createProcessFormSubmissionHook = (
+export const createProcessSubmissionHook = (
   pluginConfig: MobilizehubPluginConfig,
+  action: ActionDefinition,
 ): CollectionBeforeChangeHook => {
   const contactsSlug = getCollectionSlugs(pluginConfig).contacts
-  const formsSlug = getCollectionSlugs(pluginConfig).forms
+  const { collectionSlug, noun, relationField, submissionNoun } = action
 
   return async ({ data, operation, req }) => {
-    // Only process on creation
     if (operation !== 'create') {
       return data
     }
@@ -63,19 +67,17 @@ export const createProcessFormSubmissionHook = (
     const { payload } = req
     const logger = payload.logger
 
-    // Parse submission data
     const submissionData = data.data as Record<string, unknown> | undefined
 
     if (!submissionData) {
-      logger.warn('Form submission has no data')
+      logger.warn(`The ${submissionNoun} has no data`)
       return data
     }
 
-    // Email is required for contact creation
-    const email = submissionData.email as string | undefined
+    const email = submissionData.email
 
     if (!email || typeof email !== 'string') {
-      logger.info('Form submission has no email, skipping contact creation')
+      logger.info(`The ${submissionNoun} has no email, skipping contact creation`)
       return data
     }
 
@@ -83,10 +85,8 @@ export const createProcessFormSubmissionHook = (
     let step = 'finding the contact'
 
     try {
-      // Extract contact fields from submission
       const contactData = extractContactData(submissionData)
 
-      // Find or create contact
       const existingContactResult = await payload.find({
         collection: contactsSlug,
         limit: 1,
@@ -95,14 +95,12 @@ export const createProcessFormSubmissionHook = (
         where: { email: { equals: email } },
       })
 
-      const existingContact = existingContactResult.docs[0] as
-        | { id: number | string; tags?: (number | string)[] }
-        | undefined
+      const existingContact = existingContactResult.docs[0] as { id: number | string } | undefined
 
       let contactId: number | string
 
       if (existingContact) {
-        // Update existing contact (merge data, don't overwrite with empty values)
+        // Merge data, without overwriting with empty values
         const updateData: Record<string, unknown> = {}
 
         for (const [key, value] of Object.entries(contactData)) {
@@ -122,10 +120,10 @@ export const createProcessFormSubmissionHook = (
         })
 
         contactId = existingContact.id
-        logger.info(`Updated contact ${contactId} from form submission`)
+        logger.info(`Updated contact ${contactId} from ${submissionNoun}`)
       } else {
-        // Create new contact
         step = 'creating the contact'
+
         const newContact = await payload.create({
           collection: contactsSlug,
           data: contactData,
@@ -134,36 +132,32 @@ export const createProcessFormSubmissionHook = (
         })
 
         contactId = newContact.id
-        logger.info(`Created contact ${contactId} from form submission`)
+        logger.info(`Created contact ${contactId} from ${submissionNoun}`)
       }
 
-      const formId = data.form as { id: number | string } | number | string
-      const formIdValue = typeof formId === 'object' ? formId.id : formId
+      const actionId = relationID(data[relationField])
 
-      if (!formIdValue) {
-        logger.error('Form ID not found for form submission')
-        throw new Error('Form ID not found for form submission')
+      if (!actionId) {
+        throw new Error(`The ${submissionNoun} has no ${noun}`)
       }
 
-      // Get form to check for tags
-      step = 'reading the form'
-      const form = await payload.findByID({
-        id: formIdValue,
-        collection: formsSlug,
+      step = `reading the ${noun}`
+
+      const actionDoc = await payload.findByID({
+        id: actionId,
+        collection: collectionSlug,
         depth: 0,
         overrideAccess: true,
         req,
       })
 
-      // Apply form tags to contact
-      if (form && Array.isArray(form.tags) && form.tags.length > 0) {
-        // Get form tag IDs
-        const formTagIds = form.tags.map((t: { id: number | string } | number | string) =>
-          typeof t === 'object' ? t.id : t,
-        )
+      const actionTagIds = Array.isArray(actionDoc?.tags)
+        ? (actionDoc.tags as unknown[]).map(relationID).filter((id) => id !== undefined)
+        : []
 
-        // Fetch current contact to get up-to-date tags
+      if (actionTagIds.length > 0) {
         step = "reading the contact's tags"
+
         const currentContact = await payload.findByID({
           id: contactId,
           collection: contactsSlug,
@@ -172,37 +166,29 @@ export const createProcessFormSubmissionHook = (
           req,
         })
 
-        // Get existing tag IDs (normalize to IDs)
-        const existingTagIds = (
-          (currentContact.tags as ({ id: number | string } | number | string)[]) || []
-        ).map((t) => (typeof t === 'object' ? t.id : t))
+        const existingTagIds = ((currentContact.tags as unknown[]) || [])
+          .map(relationID)
+          .filter((id) => id !== undefined)
 
-        // Find only new tags that don't already exist
-        const newTagIds = formTagIds.filter(
-          (tagId: number | string) => !existingTagIds.includes(tagId),
-        )
+        const newTagIds = actionTagIds.filter((tagId) => !existingTagIds.includes(tagId))
 
         if (newTagIds.length > 0) {
-          // Merge tags
-          const mergedTags = [...existingTagIds, ...newTagIds]
+          step = `applying the ${noun}'s tags to the contact`
 
-          // Update contact with merged tags
-          step = "applying the form's tags to the contact"
           await payload.update({
             id: contactId,
             collection: contactsSlug,
-            data: { tags: mergedTags },
+            data: { tags: [...existingTagIds, ...newTagIds] },
             overrideAccess: true,
             req,
           })
 
           logger.info(`Applied ${newTagIds.length} new tags to contact ${contactId}`)
         } else {
-          logger.info(`Contact ${contactId} already has all form tags`)
+          logger.info(`Contact ${contactId} already has all ${noun} tags`)
         }
       }
 
-      // Return data with contact linked - no separate update needed
       return {
         ...data,
         contact: contactId,
@@ -210,15 +196,15 @@ export const createProcessFormSubmissionHook = (
     } catch (error) {
       logger.error(
         {
+          [`${noun}sCollection`]: collectionSlug,
           contactsCollection: contactsSlug,
           err: error,
-          form: data.form,
-          formsCollection: formsSlug,
+          [noun]: data[relationField],
           step,
         },
-        `Form submission saved without a linked contact: failed while ${step}`,
+        `The ${submissionNoun} was saved without a linked contact: failed while ${step}`,
       )
-      // Don't throw - we don't want to fail the submission
+
       return data
     }
   }

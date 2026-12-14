@@ -32,6 +32,9 @@ export const mobilizehubPlugin =
       config.collections = []
     }
 
+    const petitionsEnabled = pluginOptions.petitions !== false
+    const lettersEnabled = pluginOptions.letters !== false
+
     config.collections.push(
       generateTagsCollection(pluginOptions),
       generateContactsCollection(pluginOptions),
@@ -40,10 +43,18 @@ export const mobilizehubPlugin =
       generateUnsubscribeTokensCollection(pluginOptions),
       generateFormSubmissionsCollection(pluginOptions),
       generateFormsCollection(pluginOptions),
-      generatePetitionSignaturesCollection(pluginOptions),
-      generatePetitionsCollection(pluginOptions),
-      generateLetterSubmissionsCollection(pluginOptions),
-      generateLettersCollection(pluginOptions),
+      ...(petitionsEnabled
+        ? [
+            generatePetitionSignaturesCollection(pluginOptions),
+            generatePetitionsCollection(pluginOptions),
+          ]
+        : []),
+      ...(lettersEnabled
+        ? [
+            generateLetterSubmissionsCollection(pluginOptions),
+            generateLettersCollection(pluginOptions),
+          ]
+        : []),
     )
 
     if (pluginOptions.disabled) {
@@ -80,17 +91,23 @@ export const mobilizehubPlugin =
         method: 'post',
         path: '/forms.createSubmission',
       },
-      {
+    ]
+
+    if (petitionsEnabled) {
+      endpoints.push({
         handler: petitionSignatureHandler(pluginOptions),
         method: 'post',
         path: '/petitions.createSignature',
-      },
-      {
+      })
+    }
+
+    if (lettersEnabled) {
+      endpoints.push({
         handler: letterSubmissionHandler(pluginOptions),
         method: 'post',
         path: '/letters.createSubmission',
-      },
-    ]
+      })
+    }
 
     config.endpoints = [...config.endpoints, ...endpoints]
 
