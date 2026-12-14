@@ -751,14 +751,6 @@ export interface FormSubmission {
     | number
     | boolean
     | null;
-  createdBy?: {
-    relationTo: 'users';
-    value: number | User;
-  } | null;
-  updatedBy?: {
-    relationTo: 'users';
-    value: number | User;
-  } | null;
   updatedAt: string;
 }
 /**
@@ -961,7 +953,15 @@ export interface Country {
  */
 export interface Broadcast {
   id: number;
-  status?: ('draft' | 'sending' | 'failed' | 'sent') | null;
+  status?: ('draft' | 'scheduled' | 'sending' | 'sent' | 'cancelled' | 'failed') | null;
+  /**
+   * When the broadcast will start sending.
+   */
+  scheduledAt?: string | null;
+  /**
+   * When every email had been queued.
+   */
+  sentAt?: string | null;
   /**
    * This is for internal reference only.
    */
@@ -1032,14 +1032,6 @@ export interface Email1 {
   subject: string;
   to: string;
   html: string;
-  createdBy?: {
-    relationTo: 'users';
-    value: number | User;
-  } | null;
-  updatedBy?: {
-    relationTo: 'users';
-    value: number | User;
-  } | null;
   updatedAt: string;
   createdAt: string;
 }
@@ -1077,14 +1069,6 @@ export interface LetterSubmission {
    * The delivery record for the letter sent to the target.
    */
   email?: (number | null) | Email1;
-  createdBy?: {
-    relationTo: 'users';
-    value: number | User;
-  } | null;
-  updatedBy?: {
-    relationTo: 'users';
-    value: number | User;
-  } | null;
   updatedAt: string;
 }
 /**
@@ -1188,14 +1172,6 @@ export interface Letter {
 export interface EmailUnsubscribeToken {
   id: string;
   emailId?: (number | null) | Email1;
-  createdBy?: {
-    relationTo: 'users';
-    value: number | User;
-  } | null;
-  updatedBy?: {
-    relationTo: 'users';
-    value: number | User;
-  } | null;
   updatedAt: string;
   createdAt: string;
 }
@@ -1220,14 +1196,6 @@ export interface PetitionSignature {
     | number
     | boolean
     | null;
-  createdBy?: {
-    relationTo: 'users';
-    value: number | User;
-  } | null;
-  updatedBy?: {
-    relationTo: 'users';
-    value: number | User;
-  } | null;
   updatedAt: string;
 }
 /**
@@ -1681,6 +1649,8 @@ export interface ContactsSelect<T extends boolean = true> {
  */
 export interface BroadcastsSelect<T extends boolean = true> {
   status?: T;
+  scheduledAt?: T;
+  sentAt?: T;
   name?: T;
   fromName?: T;
   fromAddress?: T;
@@ -1727,8 +1697,6 @@ export interface EmailsSelect<T extends boolean = true> {
   subject?: T;
   to?: T;
   html?: T;
-  createdBy?: T;
-  updatedBy?: T;
   updatedAt?: T;
   createdAt?: T;
 }
@@ -1739,8 +1707,6 @@ export interface EmailsSelect<T extends boolean = true> {
 export interface EmailUnsubscribeTokensSelect<T extends boolean = true> {
   id?: T;
   emailId?: T;
-  createdBy?: T;
-  updatedBy?: T;
   updatedAt?: T;
   createdAt?: T;
 }
@@ -1753,8 +1719,6 @@ export interface FormSubmissionsSelect<T extends boolean = true> {
   contact?: T;
   createdAt?: T;
   data?: T;
-  createdBy?: T;
-  updatedBy?: T;
   updatedAt?: T;
 }
 /**
@@ -1892,8 +1856,6 @@ export interface PetitionSignaturesSelect<T extends boolean = true> {
   contact?: T;
   createdAt?: T;
   data?: T;
-  createdBy?: T;
-  updatedBy?: T;
   updatedAt?: T;
 }
 /**
@@ -2038,8 +2000,6 @@ export interface LetterSubmissionsSelect<T extends boolean = true> {
   edited?: T;
   data?: T;
   email?: T;
-  createdBy?: T;
-  updatedBy?: T;
   updatedAt?: T;
 }
 /**

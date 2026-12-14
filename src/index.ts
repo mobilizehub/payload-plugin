@@ -14,6 +14,11 @@ import { generatePetitionSignaturesCollection } from './collections/petition-sig
 import { generatePetitionsCollection } from './collections/petitions/generatePetitionsCollection.js'
 import { generateTagsCollection } from './collections/tags/generateTagsCollection.js'
 import { generateUnsubscribeTokensCollection } from './collections/unsubscribe-tokens/generateUnsubscribeTokens.js'
+import {
+  broadcastAudienceHandler,
+  broadcastPreviewHandler,
+  cancelBroadcastHandler,
+} from './endpoints/broadcastAdminHandlers.js'
 import { emailWebhookHandler } from './endpoints/emailWebhookHandler.js'
 import { formSubmissionHandler } from './endpoints/formSubmissionHandler.js'
 import { letterSubmissionHandler } from './endpoints/letterSubmissionHandler.js'
@@ -71,6 +76,21 @@ export const mobilizehubPlugin =
         handler: sendBroadcastHandler(pluginOptions),
         method: 'post',
         path: '/send-broadcast',
+      },
+      {
+        handler: cancelBroadcastHandler(pluginOptions),
+        method: 'post',
+        path: '/cancel-broadcast',
+      },
+      {
+        handler: broadcastAudienceHandler(pluginOptions),
+        method: 'post',
+        path: '/broadcast-audience',
+      },
+      {
+        handler: broadcastPreviewHandler(pluginOptions),
+        method: 'post',
+        path: '/broadcast-preview',
       },
       {
         handler: sendTestEmailHandler(pluginOptions),

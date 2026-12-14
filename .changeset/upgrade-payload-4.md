@@ -24,6 +24,9 @@ Support Payload 4, with breaking changes. Stay on 0.14.x for Payload 3.
 - **Schema changes:**
   - The unsubscribe tokens collection's `expiresAt` field is removed.
   - The broadcast's `meta.lastProcessedContactId` field changes from a number to text, and starts empty instead of `0`.
+  - Broadcasts gain `scheduledAt` and `sentAt` fields, and `scheduled` and `cancelled` statuses.
+  - The plugin's collections turn off Payload 4's version history (`versions`), which it enables by default, and the emails, unsubscribe tokens and submission collections turn off its `createdBy`/`updatedBy` fields (`authorship`). Set either in the collection's overrides to turn it back on.
+- **`POST /api/send-broadcast` only accepts drafts,** and returns an error instead of queuing a broadcast twice. It takes an optional `scheduledAt`.
 
 ### New
 
@@ -31,6 +34,15 @@ Support Payload 4, with breaking changes. Stay on 0.14.x for Payload 3.
 - Broadcasts work with UUID IDs (`idType: 'uuid'`).
 - Each unsubscribe is recorded on the email as `unsubscribed` activity, which sets its status to `unsubscribed`. This gives an audit trail of opt-outs, and the broadcast metrics card's Unsubscribed count now reflects it; it was always 0.
 - Forms, petitions and letters share one implementation, so fixes apply to all three.
+- **Broadcast admin:**
+  - Schedule a broadcast for later, or unschedule it. The `send-broadcasts` job starts it when it's due.
+  - Cancel a broadcast while it's sending. Emails that haven't gone out are skipped.
+  - The send confirmation says how many contacts the broadcast will go to.
+  - A Preview tab renders the broadcast with your email template as you edit it.
+  - The Metrics tab shows sending progress and refreshes while the broadcast sends. It counts sent, delivered, opened, clicked, bounced, unsubscribed, complained and failed emails, with rates.
+  - The broadcasts list shows the status and the scheduled and sent dates.
+  - A duplicated broadcast starts as a fresh draft.
+- New endpoints `POST /api/cancel-broadcast`, `/api/broadcast-audience` and `/api/broadcast-preview`, for logged-in users.
 
 ### Fixes
 
@@ -50,5 +62,7 @@ Support Payload 4, with breaking changes. Stay on 0.14.x for Payload 3.
 - The `slug` field is generated from `name` when left blank. It read a nonexistent `title` field, after validation had already rejected the empty slug.
 - Autoresponses use their reply-to address. It was passed to the template but never to the email adapter.
 - The public submission endpoints no longer include internal error messages in 500 responses. The details are still logged.
-- The send test email drawer shows why a send failed.
+- The send test email drawer shows why a send failed, and the send button reports failures instead of always showing success.
+- The admin components call the API under your configured `serverURL` and `routes.api` instead of `/api`, and refresh the page without a full reload.
+- The admin components use Payload 4's CSS variables, so they're styled in light and dark mode again.
 - When a submission can't create or tag its contact, the log says which step failed and which collections were involved.

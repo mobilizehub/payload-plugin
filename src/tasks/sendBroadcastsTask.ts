@@ -4,6 +4,7 @@ import z from 'zod'
 
 import type { MobilizehubPluginConfig } from '../types/index.js'
 
+import { buildAudienceWhere, startSending } from '../utils/broadcasts.js'
 import { getCollectionSlugs } from '../utils/collection-slugs.js'
 
 /**
@@ -51,42 +52,38 @@ function safeParseBroadcast(broadcast: unknown) {
 }
 
 /**
- * Builds the where clause for fetching the next batch of contacts.
- * Uses cursor-based pagination (id > lastProcessedContactId) for consistent
- * ordering and efficient queries at scale.
+ * Builds the where clause for fetching the next batch of contacts: the
+ * broadcast's audience, after the cursor. Cursor-based pagination
+ * (id > lastProcessedContactId) keeps ordering consistent at scale.
  */
 function buildContactsWhereClause(
   broadcast: ParsedBroadcast,
   rawBroadcast: Record<string, unknown>,
   contactIDType: 'number' | 'text',
 ): Where {
-  const conditions: Where[] = [{ emailOptIn: { equals: true } }]
+  const audience = buildAudienceWhere({ tags: rawBroadcast.tags, to: broadcast.to })
 
   // The cursor is stored as text; numeric IDs must be compared as numbers.
   const cursor = broadcast.meta.lastProcessedContactId
 
-  if (cursor !== null && cursor !== undefined && cursor !== '') {
-    conditions.push({
-      id: { greater_than: contactIDType === 'number' ? Number(cursor) : String(cursor) },
-    })
+  if (cursor === null || cursor === undefined || cursor === '') {
+    return audience
   }
 
-  // Tags may be populated objects or raw IDs depending on query depth
-  if (broadcast.to === 'tags' && Array.isArray(rawBroadcast.tags) && rawBroadcast.tags.length > 0) {
-    const tagIds = rawBroadcast.tags.map((t: { id: number | string } | number | string) =>
-      typeof t === 'object' ? t.id : t,
-    )
-    conditions.push({ tags: { in: tagIds } })
+  return {
+    and: [
+      audience,
+      { id: { greater_than: contactIDType === 'number' ? Number(cursor) : String(cursor) } },
+    ],
   }
-
-  return { and: conditions }
 }
 
 /**
  * Creates the send-broadcasts scheduled task.
  *
- * Processes broadcasts by polling for documents with status 'sending' and
- * queuing batches of send-email jobs. Each invocation processes one broadcast
+ * Starts scheduled broadcasts that are due, then processes broadcasts by
+ * polling for documents with status 'sending' and queuing batches of
+ * send-email jobs. Each invocation processes one broadcast
  * and one batch of contacts, allowing the task to be distributed across
  * multiple schedule intervals.
  */
@@ -102,6 +99,26 @@ export const createSendBroadcastsTask = (pluginConfig: MobilizehubPluginConfig):
     handler: async ({ req }) => {
       const { payload } = req
       const logger = payload.logger
+
+      const { docs: due } = await payload.find({
+        collection: collections.broadcasts,
+        depth: 0,
+        limit: 100,
+        overrideAccess: true,
+        pagination: false,
+        req,
+        where: {
+          and: [
+            { status: { equals: 'scheduled' } },
+            { scheduledAt: { less_than_equal: new Date().toISOString() } },
+          ],
+        },
+      })
+
+      for (const scheduled of due) {
+        const contactsCount = await startSending(req, collections, scheduled)
+        logger.info(`Scheduled broadcast ${scheduled.id} started sending to ${contactsCount} contacts`)
+      }
 
       const { docs } = await payload.find({
         collection: collections.broadcasts,
@@ -155,7 +172,7 @@ export const createSendBroadcastsTask = (pluginConfig: MobilizehubPluginConfig):
         await payload.update({
           id: broadcast.id,
           collection: collections.broadcasts,
-          data: { status: 'sent' },
+          data: { sentAt: new Date().toISOString(), status: 'sent' },
           overrideAccess: true,
           req,
         })

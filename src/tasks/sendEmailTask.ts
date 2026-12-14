@@ -114,6 +114,12 @@ export const createSendEmailTask = (pluginConfig: MobilizehubPluginConfig): Task
         throw new Error(`Broadcast ${broadcastId} not found`)
       }
 
+      // A cancelled broadcast stops here; emails already sent stay sent.
+      if (broadcast.status === 'cancelled') {
+        logger.info(`Broadcast ${broadcastId} was cancelled; skipping contact ${contactId}`)
+        return { output: { success: false } }
+      }
+
       const sender = pluginConfig.email({ payload })
       const fromAddress = formatFromAddress(broadcast.fromName, broadcast.fromAddress)
 

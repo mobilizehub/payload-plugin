@@ -89,6 +89,10 @@ export const createSubmissionsCollection = ({
   ]
 
   return {
+    // Only the plugin writes these, so there's no user to record.
+    authorship: false,
+    // Payload 4 keeps version history by default; these records don't need it.
+    versions: false,
     ...(overrides || {}),
     ...(labels || overrides?.labels ? { labels: { ...labels, ...overrides?.labels } } : {}),
     slug: action.submissionsSlug,

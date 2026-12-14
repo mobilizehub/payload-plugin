@@ -62,8 +62,10 @@ export const createActionCollection = ({
   submissionsLabel,
   submitButtonLabel,
   tagsDescription,
-}: CreateActionCollectionOptions): CollectionConfig =>
-  createContentCollection({
+}: CreateActionCollectionOptions): CollectionConfig => ({
+  // Payload 4 keeps version history by default; overrides can turn it back on.
+  versions: overrides?.versions ?? false,
+  ...createContentCollection({
     slug: action.collectionSlug,
     contentFields: [
       {
@@ -124,4 +126,5 @@ export const createActionCollection = ({
         label: submissionsLabel,
       },
     ],
-  })
+  }),
+})

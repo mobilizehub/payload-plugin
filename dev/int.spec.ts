@@ -7,9 +7,15 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import type { EmailMessage, MobilizehubPluginConfig } from '../src/types/index.js'
 
 import { MetricsCards } from '../src/components/broadcast-metrics-card.js'
+import {
+  broadcastAudienceHandler,
+  broadcastPreviewHandler,
+  cancelBroadcastHandler,
+} from '../src/endpoints/broadcastAdminHandlers.js'
 import { formSubmissionHandler } from '../src/endpoints/formSubmissionHandler.js'
 import { letterSubmissionHandler } from '../src/endpoints/letterSubmissionHandler.js'
 import { petitionSignatureHandler } from '../src/endpoints/petitionSignatureHandler.js'
+import { sendBroadcastHandler } from '../src/endpoints/sendBroadcastHandler.js'
 import { unsubscribeHandler } from '../src/endpoints/unsubscribeHandler.js'
 import { createSendBroadcastsTask } from '../src/tasks/sendBroadcastsTask.js'
 import { createSendEmailTask } from '../src/tasks/sendEmailTask.js'
@@ -493,6 +499,267 @@ describe('Plugin integration tests', () => {
       })
 
       expect(updated.subject).toBe('Changed by an editor')
+    })
+  })
+
+  describe('broadcast sending from the admin', () => {
+    const recordingEmail = (sent: EmailMessage[]) =>
+      (() => ({
+        name: 'recording-adapter',
+        defaultFromAddress: 'dev@mobilizehub.com',
+        defaultFromName: 'Dev',
+        render: ({ html, subject }: EmailMessage) => `<h1>${subject}</h1>${html}`,
+        sendEmail: (message: EmailMessage) => {
+          sent.push(message)
+          return Promise.resolve({ providerId: `provider-${sent.length}` })
+        },
+      })) as unknown as MobilizehubPluginConfig['email']
+
+    const editorRequest = async (json: unknown) => {
+      const {
+        docs: [user],
+      } = await payload.find({ collection: 'users', limit: 1, overrideAccess: true })
+
+      return createPayloadRequest({
+        payload,
+        req: { json: () => Promise.resolve(json) },
+        user,
+      })
+    }
+
+    const call = async (handler: ReturnType<typeof sendBroadcastHandler>, json: unknown) => {
+      const response = await handler(await editorRequest(json))
+      return {
+        body: (await response.json()) as { data?: Record<string, unknown>; error?: { message: string } },
+        status: response.status,
+      }
+    }
+
+    const createTaggedBroadcast = async (contacts: number) => {
+      const suffix = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`
+
+      const tag = await payload.create({
+        collection: 'tags',
+        data: { name: `Admin tag ${suffix}` },
+        overrideAccess: true,
+      })
+
+      for (let i = 0; i < contacts; i++) {
+        await payload.create({
+          collection: 'contacts',
+          data: {
+            email: `admin-${suffix}-${i}@example.com`,
+            emailOptIn: true,
+            firstName: 'Ada',
+            tags: [tag.id],
+          },
+          overrideAccess: true,
+        })
+      }
+
+      // Opted out, so outside the audience.
+      await payload.create({
+        collection: 'contacts',
+        data: {
+          email: `admin-${suffix}-out@example.com`,
+          emailOptIn: false,
+          firstName: 'Otto',
+          tags: [tag.id],
+        },
+        overrideAccess: true,
+      })
+
+      return payload.create({
+        collection: 'broadcasts',
+        data: {
+          name: `Admin broadcast ${suffix}`,
+          content: lexicalContent,
+          fromAddress: 'dev@mobilizehub.com',
+          fromName: 'Dev',
+          subject: `Admin check ${suffix}`,
+          tags: [tag.id],
+          to: 'tags',
+        },
+        overrideAccess: true,
+      })
+    }
+
+    const findBroadcast = (id: number | string) =>
+      payload.findByID({ id, collection: 'broadcasts', overrideAccess: true })
+
+    it('counts the audience of opted-in contacts with the tags', async () => {
+      const broadcast = await createTaggedBroadcast(2)
+
+      const { body, status } = await call(broadcastAudienceHandler({}), {
+        broadcastId: broadcast.id,
+      })
+
+      expect(status).toBe(200)
+      expect(body.data?.count).toBe(2)
+    })
+
+    it('rejects admin endpoints without a logged-in user', async () => {
+      const broadcast = await createTaggedBroadcast(1)
+      const request = await createPayloadRequest({
+        payload,
+        req: { json: () => Promise.resolve({ broadcastId: broadcast.id }) },
+        user: null,
+      })
+
+      const response = await broadcastAudienceHandler({})(request)
+      expect(response.status).toBe(401)
+    })
+
+    it('sends now, recording the audience size', async () => {
+      const broadcast = await createTaggedBroadcast(2)
+
+      const { body, status } = await call(sendBroadcastHandler({}), { broadcastId: broadcast.id })
+
+      expect(status).toBe(200)
+      expect(body.data?.contactsCount).toBe(2)
+
+      const updated = await findBroadcast(broadcast.id)
+      expect(updated.status).toBe('sending')
+      expect(updated.meta?.contactsCount).toBe(2)
+
+      // Tidy up so later tests' send-broadcasts runs pick their own broadcast.
+      await call(cancelBroadcastHandler({}), { broadcastId: broadcast.id })
+    })
+
+    it('schedules a broadcast, then the job starts it once due and records sentAt', async () => {
+      const broadcast = await createTaggedBroadcast(1)
+      const later = new Date(Date.now() + 60 * 60 * 1000).toISOString()
+
+      const { status } = await call(sendBroadcastHandler({}), {
+        broadcastId: broadcast.id,
+        scheduledAt: later,
+      })
+
+      expect(status).toBe(200)
+      let updated = await findBroadcast(broadcast.id)
+      expect(updated.status).toBe('scheduled')
+      expect(new Date(updated.scheduledAt as string).toISOString()).toBe(later)
+
+      // A second send while scheduled is refused.
+      const again = await call(sendBroadcastHandler({}), { broadcastId: broadcast.id })
+      expect(again.status).toBe(400)
+
+      // Not due yet, so the job leaves it scheduled.
+      const runTask = createSendBroadcastsTask({} as MobilizehubPluginConfig).handler as (
+        args: unknown,
+      ) => Promise<unknown>
+      await runTask({ req: await editorRequest(undefined) })
+      expect((await findBroadcast(broadcast.id)).status).toBe('scheduled')
+
+      // Make it due.
+      await payload.update({
+        id: broadcast.id,
+        collection: 'broadcasts',
+        data: { scheduledAt: new Date(Date.now() - 1000).toISOString() },
+        overrideAccess: true,
+      })
+
+      for (let run = 0; run < 20 && updated.status !== 'sent'; run++) {
+        await runTask({ req: await editorRequest(undefined) })
+        updated = await findBroadcast(broadcast.id)
+      }
+
+      expect(updated.status).toBe('sent')
+      expect(updated.scheduledAt).toBeFalsy()
+      expect(updated.sentAt).toBeTruthy()
+      expect(updated.meta?.processedCount).toBe(1)
+    })
+
+    it('unschedules a scheduled broadcast back to draft', async () => {
+      const broadcast = await createTaggedBroadcast(1)
+
+      await call(sendBroadcastHandler({}), {
+        broadcastId: broadcast.id,
+        scheduledAt: new Date(Date.now() + 60 * 60 * 1000).toISOString(),
+      })
+
+      const { body, status } = await call(cancelBroadcastHandler({}), {
+        broadcastId: broadcast.id,
+      })
+
+      expect(status).toBe(200)
+      expect(body.data?.status).toBe('draft')
+
+      const updated = await findBroadcast(broadcast.id)
+      expect(updated.status).toBe('draft')
+      expect(updated.scheduledAt).toBeFalsy()
+    })
+
+    it('cancelling a sending broadcast stops emails that have not gone out', async () => {
+      const broadcast = await createTaggedBroadcast(1)
+      const sent: EmailMessage[] = []
+
+      await call(sendBroadcastHandler({}), { broadcastId: broadcast.id })
+      const { body } = await call(cancelBroadcastHandler({}), { broadcastId: broadcast.id })
+      expect(body.data?.status).toBe('cancelled')
+
+      const contact = (
+        await payload.find({
+          collection: 'contacts',
+          limit: 1,
+          overrideAccess: true,
+          where: { tags: { in: [(broadcast.tags as { id: number | string }[])[0].id] } },
+        })
+      ).docs[0]
+
+      const runEmail = createSendEmailTask({ email: recordingEmail(sent) })
+        .handler as (args: unknown) => Promise<{ output: { success: boolean } }>
+
+      const result = await runEmail({
+        input: { broadcastId: broadcast.id, contactId: contact.id },
+        req: { payload },
+      })
+
+      expect(result.output.success).toBe(false)
+      expect(sent).toHaveLength(0)
+
+      // A draft can't be cancelled.
+      const draft = await createTaggedBroadcast(0)
+      const refused = await call(cancelBroadcastHandler({}), { broadcastId: draft.id })
+      expect(refused.status).toBe(400)
+    })
+
+    it('previews unsaved content with the email template', async () => {
+      const { body, status } = await call(
+        broadcastPreviewHandler({ email: recordingEmail([]) }),
+        {
+          content: lexicalContent,
+          fromAddress: 'dev@mobilizehub.com',
+          fromName: 'Dev',
+          subject: 'Preview subject',
+        },
+      )
+
+      expect(status).toBe(200)
+      expect(body.data?.html).toContain('<h1>Preview subject</h1>')
+      expect(body.data?.html).toContain('Hello')
+    })
+
+    it('a duplicated broadcast starts as a fresh draft', async () => {
+      const copy = await payload.create({
+        collection: 'broadcasts',
+        data: {
+          name: `Duplicate ${Date.now()}`,
+          content: lexicalContent,
+          fromAddress: 'dev@mobilizehub.com',
+          fromName: 'Dev',
+          meta: { contactsCount: 5, lastProcessedContactId: '9', processedCount: 5 },
+          sentAt: new Date().toISOString(),
+          status: 'sent',
+          subject: 'Copied',
+        },
+        overrideAccess: true,
+      })
+
+      expect(copy.status).toBe('draft')
+      expect(copy.sentAt).toBeFalsy()
+      expect(copy.meta?.processedCount).toBe(0)
+      expect(copy.meta?.lastProcessedContactId).toBeFalsy()
     })
   })
 

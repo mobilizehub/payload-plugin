@@ -17,6 +17,8 @@ export const generateTagsCollection = (
   ]
 
   const config: CollectionConfig = {
+    // Payload 4 keeps version history by default; these records don't need it.
+    versions: false,
     ...tagsConfig.tagsOverrides,
     slug: getCollectionSlugs(tagsConfig).tags,
     access: {

@@ -18,6 +18,9 @@ export const generateUnsubscribeTokensCollection = (pluginConfig: CollectionSlug
   ]
 
   const config: CollectionConfig = {
+    // Only the plugin writes these, so there's no user to record.
+    authorship: false,
+    // Payload 4 keeps version history by default; these records don't need it.
     slug: getCollectionSlugs(pluginConfig).emailUnsubscribeTokens,
     access: {
       create: () => false,
@@ -29,6 +32,7 @@ export const generateUnsubscribeTokensCollection = (pluginConfig: CollectionSlug
       hidden: true,
     },
     fields: defaultFields,
+    versions: false,
   }
 
   return config

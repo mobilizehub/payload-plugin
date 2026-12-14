@@ -34,10 +34,10 @@ pnpm add @mobilizehub/payload-plugin
 
 The plugin sends email from Payload jobs, so your config must run its two queues:
 
-| Queue             | Runs                                                                       |
-| ----------------- | -------------------------------------------------------------------------- |
-| `send-broadcasts` | Splits a sending broadcast into one `send-email` job per contact           |
-| `send-emails`     | Sends each broadcast email, and each form, petition or letter autoresponse |
+| Queue             | Runs                                                                                                  |
+| ----------------- | ----------------------------------------------------------------------------------------------------- |
+| `send-broadcasts` | Starts due scheduled broadcasts, and splits a sending broadcast into one `send-email` job per contact |
+| `send-emails`     | Sends each broadcast email, and each form, petition or letter autoresponse                            |
 
 ```ts
 export default buildConfig({
@@ -54,6 +54,14 @@ export default buildConfig({
 serverless hosts, where `autoRun` can't run, call Payload's jobs endpoint from a scheduler instead.
 
 Letters to targets are still sent while the request runs, not from a job.
+
+## Sending broadcasts
+
+From a draft broadcast, **Send** shows how many opted-in contacts it will reach, and sends it now or
+schedules it. A scheduled broadcast starts on the first `send-broadcasts` run after its time, so
+schedules are as precise as that queue's cron. **Unschedule** returns it to draft, and **Cancel
+sending** stops a sending broadcast; emails already sent stay sent. **Test** sends one copy to an
+address, and the **Preview** tab renders it with your email template as you edit.
 
 ## Turning off petitions and letters
 

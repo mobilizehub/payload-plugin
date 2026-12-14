@@ -146,6 +146,8 @@ export const generateContactsCollection = (
   ]
 
   const config: CollectionConfig = {
+    // Payload 4 keeps version history by default; these records don't need it.
+    versions: false,
     ...(contactsConfig.contactsOverrides || {}),
     slug: getCollectionSlugs(contactsConfig).contacts,
     access: {

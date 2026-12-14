@@ -1,152 +1,114 @@
-import type { PayloadHandler, PayloadRequest, Where } from 'payload'
+import type { PayloadHandler, PayloadRequest } from 'payload'
+
+import z from 'zod'
 
 import { ErrorCodes, errorResponse, successResponse } from '../utils/api-response.js'
+import { startSending } from '../utils/broadcasts.js'
 import {
   type CollectionSlugOverrides,
   type CollectionSlugs,
   getCollectionSlugs,
 } from '../utils/collection-slugs.js'
 
-type SendBroadcastBody = {
-  broadcastId?: unknown
-}
+const SendBroadcastBodySchema = z.object({
+  broadcastId: z.union([z.number(), z.string().min(1)]),
+  /**
+   * When to send, as an ISO date. Omit to send now.
+   */
+  scheduledAt: z.iso.datetime({ offset: true }).optional(),
+})
 
 type Broadcast = {
   id: number | string
   status?: string
-  tags?: Array<{ id: number | string } | number | string>
-  to?: string
+  tags?: unknown
+  to?: null | string
 }
 
 /**
- * Validates the request body contains a valid broadcastId.
+ * Fetches a broadcast by ID, or null if it doesn't exist.
  */
-function validateRequestBody(
-  body: SendBroadcastBody,
-): { broadcastId: number | string; success: true } | { error: string; success: false } {
-  if (!body.broadcastId) {
-    return { error: 'broadcastId is required', success: false }
-  }
-  return { broadcastId: body.broadcastId as number | string, success: true }
-}
-
-/**
- * Fetches a broadcast by ID.
- * Returns null if the broadcast doesn't exist.
- */
-async function findBroadcastById(
+export async function findBroadcast(
   req: PayloadRequest,
   slugs: CollectionSlugs,
   broadcastId: number | string,
 ): Promise<Broadcast | null> {
-  try {
-    const broadcast = await req.payload.findByID({
-      id: broadcastId,
-      collection: slugs.broadcasts,
-      overrideAccess: true,
-      req,
-    })
-    return broadcast
-  } catch {
-    return null
-  }
-}
+  const broadcast = await req.payload.findByID({
+    id: broadcastId,
+    collection: slugs.broadcasts,
+    depth: 0,
+    disableErrors: true,
+    overrideAccess: true,
+    req,
+  })
 
-/**
- * Builds the where clause for counting eligible contacts.
- * Adds tag filtering if the broadcast targets specific tags.
- */
-function buildContactsWhereClause(broadcast: Broadcast): Where {
-  const whereClause: Where = {
-    emailOptIn: { equals: true },
-  }
-
-  if (broadcast.to === 'tags' && Array.isArray(broadcast.tags) && broadcast.tags.length > 0) {
-    const tagIds = broadcast.tags.map((t) => (typeof t === 'object' ? t.id : t))
-    whereClause.tags = { in: tagIds }
-  }
-
-  return whereClause
+  return (broadcast) ?? null
 }
 
 /**
  * Creates the send-broadcast endpoint handler.
  *
- * Initiates sending a broadcast by validating the broadcast is in draft status,
- * counting eligible contacts, and updating the status to 'sending'. The actual
- * email delivery is handled by the send-broadcasts scheduled task.
+ * Sends a draft broadcast now, or schedules it when `scheduledAt` is in the
+ * future. Sending moves it to 'sending'; the send-broadcasts job then queues
+ * its emails, and starts scheduled broadcasts once they're due.
  */
-export const sendBroadcastHandler = (
-  pluginConfig: CollectionSlugOverrides = {},
-): PayloadHandler => {
+export const sendBroadcastHandler = (pluginConfig: CollectionSlugOverrides): PayloadHandler => {
   const slugs = getCollectionSlugs(pluginConfig)
 
   return async (req) => {
     const { payload } = req
     const logger = payload.logger
 
-    if (!req.json) {
-      return errorResponse(ErrorCodes.BAD_REQUEST, 'No JSON body provided', 400)
-    }
-
     if (!req.user) {
       return errorResponse(ErrorCodes.UNAUTHORIZED, 'Unauthorized', 401)
     }
 
-    try {
-      const body = (await req.json()) as SendBroadcastBody
+    if (!req.json) {
+      return errorResponse(ErrorCodes.BAD_REQUEST, 'No JSON body provided', 400)
+    }
 
-      const validation = validateRequestBody(body)
-      if (!validation.success) {
-        logger.error(validation.error)
-        return errorResponse(ErrorCodes.BAD_REQUEST, validation.error, 400)
+    try {
+      const parsed = SendBroadcastBodySchema.safeParse(await req.json())
+
+      if (!parsed.success) {
+        const message = parsed.error.issues[0]?.message || 'Invalid request body'
+        return errorResponse(ErrorCodes.BAD_REQUEST, message, 400)
       }
 
-      const { broadcastId } = validation
-
-      const broadcast = await findBroadcastById(req, slugs, broadcastId)
+      const { broadcastId, scheduledAt } = parsed.data
+      const broadcast = await findBroadcast(req, slugs, broadcastId)
 
       if (!broadcast) {
-        logger.error(`Broadcast ${broadcastId} not found`)
         return errorResponse(ErrorCodes.BROADCAST_NOT_FOUND, 'Broadcast not found', 404)
       }
 
       if (broadcast.status !== 'draft') {
-        logger.error(
-          `Broadcast ${broadcastId} is not in draft status (current: ${broadcast.status})`,
-        )
         return errorResponse(
           ErrorCodes.VALIDATION_ERROR,
-          'Broadcast must be in draft status to send',
+          'Only a draft broadcast can be sent or scheduled',
           400,
         )
       }
 
-      const whereClause = buildContactsWhereClause(broadcast)
+      if (scheduledAt && new Date(scheduledAt).getTime() > Date.now()) {
+        await payload.update({
+          id: broadcast.id,
+          collection: slugs.broadcasts,
+          data: { scheduledAt, status: 'scheduled' },
+          overrideAccess: true,
+          req,
+        })
 
-      const contactsCount = await payload.db.count({
-        collection: slugs.contacts,
-        where: whereClause,
-      })
+        logger.info(`Broadcast ${broadcast.id} scheduled for ${scheduledAt}`)
 
-      await payload.update({
-        id: broadcastId,
-        collection: slugs.broadcasts,
-        data: {
-          meta: {
-            contactsCount: contactsCount.totalDocs,
-            lastProcessedContactId: null,
-            processedCount: 0,
-          },
-          status: 'sending',
-        },
-        overrideAccess: true,
-        req,
-      })
+        return successResponse({ message: 'Broadcast scheduled', scheduledAt }, 200)
+      }
 
-      logger.info(`Broadcast ${broadcastId} queued for sending`)
+      const contactsCount = await startSending(req, slugs, broadcast)
 
-      return successResponse({ message: 'Broadcast queued for sending' }, 200)
+      logger.info(`Broadcast ${broadcast.id} queued for sending to ${contactsCount} contacts`)
+
+      return successResponse({ contactsCount, message: 'Broadcast queued for sending' }, 200)
     } catch (err) {
       logger.error(err, 'Error occurred while queueing broadcast')
       return errorResponse(ErrorCodes.INTERNAL_ERROR, 'Error queueing broadcast', 500)

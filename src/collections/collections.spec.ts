@@ -122,7 +122,8 @@ describe('renamed collections', () => {
     const task = createSendBroadcastsTask(renamed)
     await (task.handler as (args: unknown) => Promise<unknown>)({ req: { payload } })
 
-    expect(calls).toEqual(['mh-broadcasts'])
+    // Once for due scheduled broadcasts, once for the next one sending.
+    expect(calls).toEqual(['mh-broadcasts', 'mh-broadcasts'])
   })
 
   it('unsubscribe reads and updates the renamed collections', async () => {
@@ -165,7 +166,7 @@ describe('renamed collections', () => {
       payload: payload as never,
     })
 
-    expect(calls).toEqual(['mh-broadcasts', ...Array(5).fill('mh-emails')])
+    expect(calls).toEqual(['mh-broadcasts', ...Array(9).fill('mh-emails')])
     expect(calls.some((slug) => defaultSlugs.includes(slug as never))).toBe(false)
   })
 })

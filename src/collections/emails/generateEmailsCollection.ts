@@ -198,6 +198,10 @@ export const generateEmailsCollection = (emailsConfig: MobilizehubPluginConfig) 
   ]
 
   const config: CollectionConfig = {
+    // Only the plugin writes these, so there's no user to record.
+    authorship: false,
+    // Payload 4 keeps version history by default; these records don't need it.
+    versions: false,
     ...(emailsConfig.emailsOverrides || {}),
     slug: getCollectionSlugs(emailsConfig).emails,
     access: {
