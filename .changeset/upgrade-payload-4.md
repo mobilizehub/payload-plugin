@@ -2,44 +2,52 @@
 '@mobilizehub/payload-plugin': minor
 ---
 
-Upgrade to Payload 4.
+Support Payload 4, with breaking changes. Stay on 0.14.x for Payload 3.
 
-**Breaking:** the plugin now requires `payload@^4.0.0-beta.14` and Node `^24.22.3 || >=26.13.1`. Payload 3 is no longer supported; stay on 0.14.x for Payload 3.
+### Upgrading
 
-Payload 4 checks access control on Local API calls by default, which broke everything the plugin does without a logged-in user. Every internal call now passes `overrideAccess: true`, and passes `req` where one exists so nested writes share the request's transaction. Your collections' access rules haven't changed. This fixes, on Payload 4:
+1. Upgrade to `payload@^4.0.0-beta.14` and Node `^24.22.3 || >=26.13.1`, following Payload's "3.0 to 4.0" migration guide. On an existing SQL database, run its array and block row-ID migration first; the plugin's collections use both.
+2. Re-enter as a URL any form, petition or letter redirect that points at a document. The `type` and `reference` columns are dropped.
+3. Run the `send-emails` queue (or your `broadcastConfig.emailQueueName`) if you don't already. Autoresponses are now sent from it.
+4. Update custom email adapters' `webhookHandler` to use the new `{ emailsSlug }` argument.
+5. Update any collections built with `createContentCollection` for its new layout.
+6. Generate and run a migration for the schema changes listed below.
 
-- Form submissions, petition signatures and letter submissions not creating or tagging contacts
-- Autoresponses and letters not being sent
-- Broadcasts not sending: the `send-broadcasts` and `send-email` jobs, including queuing the `send-email` jobs
-- Unsubscribe links failing
-- Resend delivery webhooks not updating email status
-- The broadcast metrics card failing to load
+### Breaking changes
 
-Security and correctness fixes, which also affected Payload 3:
+- **Payload 4 and Node 24 are required.** Payload 3 is no longer supported.
+- **Redirects are URL-only.** Forms, petitions and letters lose the `type` (internal link or custom URL) and `reference` fields. A redirect is the `url` field, which must be a site path, such as `/thank-you`, or an `http(s)` URL.
+- **Autoresponses are sent by a job.** A `send-autoresponse` job on the emails queue sends them, not the request, and retries failed sends.
+- **`webhookHandler` takes a required second argument,** `{ emailsSlug }`, with the emails collection's slug. Adapters that update email documents must use it instead of `'emails'`.
+- **`createContentCollection` has a new layout.** `name` is a top-level field, and `status`, `slug` and `publishedAt` are in the sidebar, replacing the Settings tab. It takes new `sidebarFields`, `tabs`, `labels` and `hierarchy` (off by default) options.
+- **Schema changes:**
+  - The unsubscribe tokens collection's `expiresAt` field is removed.
+  - The broadcast's `meta.lastProcessedContactId` field changes from a number to text, and starts empty instead of `0`.
+
+### New
+
+- `petitions: false` and `letters: false` options leave out those collections, their submission collections and endpoints, and the emails collection's `letterSubmission` field.
+- Broadcasts work with UUID IDs (`idType: 'uuid'`).
+- Each unsubscribe is recorded on the email as `unsubscribed` activity, which sets its status to `unsubscribed`. This gives an audit trail of opt-outs, and the broadcast metrics card's Unsubscribed count now reflects it; it was always 0.
+- Forms, petitions and letters share one implementation, so fixes apply to all three.
+
+### Fixes
 
 - **Security:** logged-out requests could edit draft broadcasts through the REST and GraphQL APIs. Editing a draft now requires a logged-in user.
-- Renaming a collection with `*Overrides.slug` now works throughout the plugin: relationships, joins, endpoints, jobs, the metrics card and the Resend webhook handler. Previously many of them still used the default slugs.
-- A custom `beforeChange` hook in `emailsOverrides.hooks` no longer removes the hook that keeps an email's status in sync with its activity.
-- `admin.hidden: false` is now respected on the tags, form submissions, petition signatures and letter submissions collections, which were always hidden.
-- The `slug` field is now generated from `name` when it's left blank. It used to read a nonexistent `title` field, after validation had already rejected the empty slug.
-- When a submission is saved but creating or tagging its contact fails, the log now says which step failed and which collections were involved.
-
-**Breaking:** email adapters' `webhookHandler` now receives a required second argument, `{ emailsSlug }`, with the emails collection's slug. Adapters that update email documents must use it instead of `'emails'`.
-
-Forms, petitions and letters now share one implementation, so each fix above applies to all three. Other changes:
-
-- **Breaking:** redirects are URL-only. The `type` (internal link or custom URL) and `reference` fields are removed from forms, petitions and letters, and their columns are dropped. Before upgrading, re-enter any redirect that points at a document as a URL. Redirect URLs must be a site path, such as `/thank-you`, or an `http(s)` URL. A custom URL also no longer needs a reference set before it's used.
-- **Breaking:** `createContentCollection` has a new layout. `name` is a top-level field, and `status`, `slug` and `publishedAt` are in the sidebar, replacing the Settings tab. It takes new `sidebarFields`, `tabs`, `labels` and `hierarchy` (off by default) options. The database schema doesn't change.
-- New `petitions: false` and `letters: false` options leave out those collections and their endpoints.
-- `beforeChange` and `afterChange` hooks in `petitionSignaturesOverrides` and `letterSubmissionsOverrides` no longer replace the plugin's hooks. Replacing them stopped contacts being created and tagged, autoresponses being sent and letters being delivered.
-- Autoresponses now use their reply-to address. It was passed to the template but never to the email adapter.
-- The public submission endpoints no longer include internal error messages in 500 responses. The details are still logged.
-- The send test email drawer now shows why a send failed. It read a `message` field the endpoint never returns.
-
-Unsubscribing and autoresponses:
-
-- Unsubscribe links no longer expire. They stopped working 30 days after sending, which anti-spam laws don't allow; the signature still prevents forged links. The unsubscribe tokens collection's `expiresAt` field is removed.
+- **Payload 4 access control:** Payload 4 checks access on Local API calls by default, which broke everything the plugin does without a logged-in user. Internal calls now bypass access control and share the request's transaction; your collections' access rules haven't changed. This fixes:
+  - submissions not creating or tagging contacts
+  - autoresponses and letters not being sent
+  - broadcasts not sending
+  - unsubscribe links failing
+  - Resend webhooks not updating email status
+  - the broadcast metrics card failing to load
+- Unsubscribe links no longer expire. They stopped working 30 days after sending, which anti-spam laws don't allow. The signature still prevents forged links.
 - Unsubscribing finds the contact through the email's `contact` relationship instead of the address the email was sent to, so it still works after the contact changes their address.
-- Each opt-out is recorded on the email as `unsubscribed` activity, which sets its status to `unsubscribed`. The broadcast metrics card's Unsubscribed count now reflects this; it was always 0.
-- **Breaking:** form, petition and letter autoresponses are now sent by a `send-autoresponse` job on the `send-emails` queue (or `broadcastConfig.emailQueueName`), not during the request. They're retried if sending fails. Your config must run that queue, as it already must for broadcasts.
-- Broadcasts work with UUID IDs (`idType: 'uuid'`). The send-broadcasts job, the send-email job, the test-email endpoint and the metrics card accept string IDs. **Breaking:** the broadcast's `meta.lastProcessedContactId` field changes from a number to text, and starts empty instead of `0`.
+- Renaming a collection with `*Overrides.slug` now works throughout the plugin, including relationships, joins, endpoints, jobs, the metrics card and the Resend webhook handler.
+- Hooks in `emailsOverrides`, `petitionSignaturesOverrides` and `letterSubmissionsOverrides` no longer replace the plugin's own hooks. Replacing them stopped email status syncing, contact creation and tagging, autoresponses and letter delivery.
+- `admin.hidden: false` is respected on the tags and submission collections, which were always hidden.
+- The `slug` field is generated from `name` when left blank. It read a nonexistent `title` field, after validation had already rejected the empty slug.
+- Autoresponses use their reply-to address. It was passed to the template but never to the email adapter.
+- The public submission endpoints no longer include internal error messages in 500 responses. The details are still logged.
+- The send test email drawer shows why a send failed.
+- When a submission can't create or tag its contact, the log says which step failed and which collections were involved.
