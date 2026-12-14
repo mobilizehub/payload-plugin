@@ -190,9 +190,10 @@ export const createSubmissionHandler = ({
       )
     } catch (error) {
       payload.logger.error(error as Error, `Error processing ${action.submissionNoun}`)
+      // The endpoint is public, so the details stay in the log.
       return errorResponse(
         ErrorCodes.INTERNAL_ERROR,
-        error instanceof Error ? error.message : `Failed to process ${action.submissionNoun}`,
+        `Failed to process ${action.submissionNoun}`,
         500,
       )
     }

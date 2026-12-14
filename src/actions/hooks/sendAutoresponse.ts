@@ -121,6 +121,7 @@ export const createSendAutoresponseHook = (
       await sendEmail({
         from: formattedFromAddress,
         html,
+        replyTo: replyTo || undefined,
         subject,
         to: contactEmail,
       })

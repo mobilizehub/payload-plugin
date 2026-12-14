@@ -32,3 +32,5 @@ Forms, petitions and letters now share one implementation, so each fix above app
 - **Breaking:** `createContentCollection` has a new layout. `name` is a top-level field, and `status`, `slug` and `publishedAt` are in the sidebar, replacing the Settings tab. It takes new `sidebarFields`, `tabs`, `labels` and `hierarchy` (off by default) options. The database schema doesn't change.
 - New `petitions: false` and `letters: false` options leave out those collections and their endpoints.
 - `beforeChange` and `afterChange` hooks in `petitionSignaturesOverrides` and `letterSubmissionsOverrides` no longer replace the plugin's hooks. Replacing them stopped contacts being created and tagged, autoresponses being sent and letters being delivered.
+- Autoresponses now use their reply-to address. It was passed to the template but never to the email adapter.
+- The public submission endpoints no longer include internal error messages in 500 responses. The details are still logged.

@@ -147,4 +147,20 @@ describe('letterSubmissionHandler', () => {
     expect(submitted).toBe('alert(1)aaaaaaaaaaaa')
     expect(submitted).toHaveLength(20)
   })
+
+  it('logs unexpected errors without returning their details', async () => {
+    const { req } = createRequest(
+      publishedLetter,
+      { data: { email: 'contact@example.com', firstName: 'Jane' }, letterId: 1 },
+      vi.fn().mockRejectedValue(new Error('SQLITE_CONSTRAINT: secret table detail')),
+    )
+
+    const response = await letterSubmissionHandler(pluginConfig)(req)
+    const body = JSON.stringify(await response.json())
+
+    expect(response.status).toBe(500)
+    expect(body).toContain('Failed to process letter submission')
+    expect(body).not.toContain('SQLITE_CONSTRAINT')
+    expect(logger.error).toHaveBeenCalled()
+  })
 })

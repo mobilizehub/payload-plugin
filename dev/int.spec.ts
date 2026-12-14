@@ -522,6 +522,47 @@ describe('Plugin integration tests', () => {
       expect(typeof linked === 'object' ? linked?.id : linked).toBe(contacts[0].id)
     })
 
+    it("a form's autoresponse is sent with its reply-to address", async () => {
+      const suffix = Date.now()
+      const contactEmail = `autoresponse-${suffix}@example.com`
+
+      const form = await payload.create({
+        collection: 'forms',
+        data: {
+          name: `Autoresponse form ${suffix}`,
+          slug: `autoresponse-form-${suffix}`,
+          autoresponse: {
+            content: lexicalContent,
+            enabled: true,
+            fromAddress: 'dev@mobilizehub.com',
+            fromName: 'Dev',
+            replyTo: 'organiser@mobilizehub.com',
+            subject: 'Thanks for joining',
+          },
+          contactFields: contactContactFields,
+          status: 'published',
+        },
+        overrideAccess: true,
+      })
+
+      const before = sentEmails.length
+      const handler = formSubmissionHandler({} as MobilizehubPluginConfig)
+      const response = await handler(
+        await anonymousRequest({
+          data: { email: contactEmail, firstName: 'Ash' },
+          formId: form.id,
+        }),
+      )
+
+      expect(response.status).toBe(201)
+
+      const sent = sentEmails.slice(before)
+
+      expect(sent).toHaveLength(1)
+      expect(sent[0].to).toBe(contactEmail)
+      expect(sent[0].replyTo).toBe('organiser@mobilizehub.com')
+    })
+
     it("a form set to redirect returns the form's URL", async () => {
       const suffix = Date.now()
 
