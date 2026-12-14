@@ -1,7 +1,5 @@
 import crypto from 'crypto'
 
-const UNSUBSCRIBE_TOKEN_EXPIRATION = 30 * 24 * 60 * 60 * 1000 // 30 days in milliseconds
-
 const HMAC_ALGORITHM = 'sha256'
 
 const TOKEN_ENCODING = 'base64url'
@@ -20,7 +18,9 @@ type UnsubscribeToken = {
  * - HMAC-SHA256 signature of the payload
  *
  * ## Expiration
- * Tokens expire after 30 days from creation
+ * Tokens don't expire: anti-spam laws expect an unsubscribe link to keep
+ * working, and the signature already stops forged tokens. The timestamp
+ * records when the token was issued.
  *
  * ## Security Considerations
  * - Tokens are signed with HMAC-SHA256 using PAYLOAD_SECRET
@@ -65,11 +65,10 @@ export function generateUnsubscribeToken(args: { tokenId: string }): string {
  * 1. Splits token into payload and signature
  * 2. Verifies HMAC signature using timing-safe comparison
  * 3. Decodes and parses the JSON payload
- * 4. Checks if token has expired (30 day limit)
  *
  * ## Security
  * - Uses `crypto.timingSafeEqual()` to prevent timing attacks
- * - Returns null for any invalid or expired token
+ * - Returns null for any invalid token
  * - Catches and handles all errors gracefully
  *
  * @param args - Object containing the token to verify
@@ -83,7 +82,7 @@ export function generateUnsubscribeToken(args: { tokenId: string }): string {
  * if (result) {
  *   console.log(`Token ID: ${result.tokenId}, Created: ${new Date(result.timestamp)}`)
  * } else {
- *   console.log('Invalid or expired token')
+ *   console.log('Invalid token')
  * }
  * ```
  */
@@ -111,10 +110,6 @@ export function verifyUnsubscribeToken(args: { token: string }): null | Unsubscr
 
     const inputJson = Buffer.from(inputBase64, TOKEN_ENCODING).toString('utf-8')
     const input: UnsubscribeToken = JSON.parse(inputJson)
-
-    if (Date.now() - input.timestamp > UNSUBSCRIBE_TOKEN_EXPIRATION) {
-      return null
-    }
 
     return input
   } catch {

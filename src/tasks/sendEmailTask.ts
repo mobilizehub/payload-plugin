@@ -1,36 +1,28 @@
 import type { SerializedEditorState } from '@payloadcms/richtext-lexical/lexical'
-import type { BasePayload, TaskConfig } from 'payload'
+import type { CollectionSlug, PayloadRequest, TaskConfig } from 'payload'
 
 import type { MobilizehubPluginConfig } from '../types/index.js'
 
 import { EmailSendError } from '../adapters/resend-adapter.js'
+import { getCollectionSlugs } from '../utils/collection-slugs.js'
 import { formatFromAddress } from '../utils/email.js'
 import { parseLexicalContent } from '../utils/lexical.js'
 import { generateUnsubscribeToken } from '../utils/unsubscribe-token.js'
 
 /**
- * Resolves collection slugs from plugin config, falling back to defaults.
- */
-function getCollectionSlugs(config: MobilizehubPluginConfig) {
-  return {
-    broadcasts: config.broadcastsOverrides?.slug || 'broadcasts',
-    contacts: config.contactsOverrides?.slug || 'contacts',
-    emails: config.emailsOverrides?.slug || 'emails',
-  }
-}
-
-/**
  * Checks if an email record already exists for a broadcast-contact pair.
  */
 async function checkEmailExists(
-  payload: BasePayload,
+  req: PayloadRequest,
   collection: string,
   broadcastId: number | string,
   contactId: number | string,
 ) {
-  const { docs } = await payload.find({
+  const { docs } = await req.payload.find({
     collection,
     limit: 1,
+    overrideAccess: true,
+    req,
     where: {
       and: [{ broadcast: { equals: broadcastId } }, { contact: { equals: contactId } }],
     },
@@ -43,23 +35,28 @@ async function checkEmailExists(
  * Writes the unsubscribe token record unless it already exists.
  */
 async function ensureUnsubscribeToken(
-  payload: BasePayload,
+  req: PayloadRequest,
+  collection: CollectionSlug,
   tokenId: string,
   emailId: number | string,
 ) {
-  const existing = await payload.findByID({
+  const existing = await req.payload.findByID({
     id: tokenId,
-    collection: 'emailUnsubscribeTokens',
+    collection,
     disableErrors: true,
+    overrideAccess: true,
+    req,
   })
 
   if (existing) {
     return
   }
 
-  await payload.create({
-    collection: 'emailUnsubscribeTokens',
+  await req.payload.create({
+    collection,
     data: { id: tokenId, emailId },
+    overrideAccess: true,
+    req,
   })
 }
 
@@ -78,14 +75,13 @@ export const createSendEmailTask = (pluginConfig: MobilizehubPluginConfig): Task
       const { payload } = req
       const logger = payload.logger
 
-      const { broadcastId, contactId } = input as { broadcastId: number; contactId: number }
+      // IDs are numbers or strings (UUIDs), depending on the database's ID type.
+      const { broadcastId, contactId } = input as {
+        broadcastId: number | string
+        contactId: number | string
+      }
 
-      const existingEmail = await checkEmailExists(
-        payload,
-        collections.emails,
-        broadcastId,
-        contactId,
-      )
+      const existingEmail = await checkEmailExists(req, collections.emails, broadcastId, contactId)
 
       // Anything past 'queued' has already been handed to the provider.
       if (existingEmail && existingEmail.status !== 'queued') {
@@ -97,8 +93,18 @@ export const createSendEmailTask = (pluginConfig: MobilizehubPluginConfig): Task
       }
 
       const [contact, broadcast] = await Promise.all([
-        payload.findByID({ id: contactId, collection: collections.contacts }),
-        payload.findByID({ id: broadcastId, collection: collections.broadcasts }),
+        payload.findByID({
+          id: contactId,
+          collection: collections.contacts,
+          overrideAccess: true,
+          req,
+        }),
+        payload.findByID({
+          id: broadcastId,
+          collection: collections.broadcasts,
+          overrideAccess: true,
+          req,
+        }),
       ])
 
       if (!contact) {
@@ -108,10 +114,16 @@ export const createSendEmailTask = (pluginConfig: MobilizehubPluginConfig): Task
         throw new Error(`Broadcast ${broadcastId} not found`)
       }
 
+      // A cancelled broadcast stops here; emails already sent stay sent.
+      if (broadcast.status === 'cancelled') {
+        logger.info(`Broadcast ${broadcastId} was cancelled; skipping contact ${contactId}`)
+        return { output: { success: false } }
+      }
+
       const sender = pluginConfig.email({ payload })
       const fromAddress = formatFromAddress(broadcast.fromName, broadcast.fromAddress)
 
-      const parsedContent = await parseLexicalContent(
+      const parsedContent = parseLexicalContent(
         broadcast.content as SerializedEditorState,
         payload.config,
       )
@@ -153,10 +165,12 @@ export const createSendEmailTask = (pluginConfig: MobilizehubPluginConfig): Task
               to: contact.email,
               unsubscribeTokenId: tokenId,
             },
+            overrideAccess: true,
+            req,
           })
         } catch (error) {
           // Another worker won the race on the unique (broadcast, contact) index.
-          const raced = await checkEmailExists(payload, collections.emails, broadcastId, contactId)
+          const raced = await checkEmailExists(req, collections.emails, broadcastId, contactId)
           if (!raced) {
             throw error
           }
@@ -165,21 +179,25 @@ export const createSendEmailTask = (pluginConfig: MobilizehubPluginConfig): Task
         }
 
         await payload.create({
-          collection: 'emailUnsubscribeTokens',
+          collection: collections.emailUnsubscribeTokens,
           data: { id: tokenId, emailId: email.id },
+          overrideAccess: true,
+          req,
         })
       } else {
         logger.info(`Resuming queued email ${email.id} for broadcast ${broadcastId}`)
 
         // The previous attempt may have died between the two creates above, or this
         // row may predate unsubscribeTokenId entirely.
-        await ensureUnsubscribeToken(payload, tokenId, email.id)
+        await ensureUnsubscribeToken(req, collections.emailUnsubscribeTokens, tokenId, email.id)
 
         if (!email.unsubscribeTokenId) {
           email = await payload.update({
             id: email.id,
             collection: collections.emails,
             data: { unsubscribeTokenId: tokenId },
+            overrideAccess: true,
+            req,
           })
         }
       }
@@ -209,6 +227,8 @@ export const createSendEmailTask = (pluginConfig: MobilizehubPluginConfig): Task
               activity: [{ type: 'failed', timestamp: new Date().toISOString() }],
               status: 'failed',
             },
+            overrideAccess: true,
+            req,
           })
           logger.error(`Email ${email.id} failed permanently: ${error.message}`)
           return { output: { success: false } }
@@ -224,6 +244,8 @@ export const createSendEmailTask = (pluginConfig: MobilizehubPluginConfig): Task
           providerId: result?.providerId,
           status: 'sent',
         },
+        overrideAccess: true,
+        req,
       })
 
       logger.info(`Sent email ${email.id} for broadcast ${broadcastId} to ${contact.email}`)
@@ -231,8 +253,9 @@ export const createSendEmailTask = (pluginConfig: MobilizehubPluginConfig): Task
       return { output: { success: true } }
     },
     inputSchema: [
-      { name: 'contactId', type: 'number', required: true },
-      { name: 'broadcastId', type: 'number', required: true },
+      // json rather than number, so UUID IDs work too
+      { name: 'contactId', type: 'json', required: true },
+      { name: 'broadcastId', type: 'json', required: true },
     ],
     outputSchema: [{ name: 'success', type: 'checkbox' }],
     retries: 3,

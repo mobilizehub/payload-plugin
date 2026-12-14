@@ -4,6 +4,11 @@ import type { PayloadHandler, PayloadRequest } from 'payload'
 import type { EmailMessage, MobilizehubPluginConfig } from '../types/index.js'
 
 import { ErrorCodes, errorResponse, successResponse } from '../utils/api-response.js'
+import {
+  type CollectionSlugOverrides,
+  type CollectionSlugs,
+  getCollectionSlugs,
+} from '../utils/collection-slugs.js'
 import { formatFromAddress } from '../utils/email.js'
 import { parseLexicalContent } from '../utils/lexical.js'
 
@@ -23,7 +28,7 @@ type SendTestEmailBody = {
 }
 
 type ValidationResult =
-  | { broadcastId: number; success: true; testEmail: string }
+  | { broadcastId: number | string; success: true; testEmail: string }
   | { code: string; error: string; success: false }
 
 /**
@@ -32,10 +37,13 @@ type ValidationResult =
 function validateRequestBody(body: SendTestEmailBody): ValidationResult {
   const { broadcastId, testEmail } = body
 
-  if (typeof broadcastId !== 'number') {
+  const validId =
+    typeof broadcastId === 'number' || (typeof broadcastId === 'string' && broadcastId !== '')
+
+  if (!validId) {
     return {
       code: ErrorCodes.VALIDATION_ERROR,
-      error: 'broadcastId is required and must be a number',
+      error: 'broadcastId is required and must be a number or string',
       success: false,
     }
   }
@@ -102,7 +110,8 @@ function validateBroadcastFields(
  */
 async function sendTestEmail(
   req: PayloadRequest,
-  broadcastId: number,
+  slugs: CollectionSlugs,
+  broadcastId: number | string,
   testEmail: string,
   emailConfig: MobilizehubPluginConfig['email'],
 ): Promise<Response> {
@@ -111,7 +120,9 @@ async function sendTestEmail(
 
   const broadcast = (await payload.findByID({
     id: broadcastId,
-    collection: 'broadcasts',
+    collection: slugs.broadcasts,
+    overrideAccess: true,
+    req,
   })) as Broadcast | null
 
   if (!broadcast) {
@@ -127,7 +138,7 @@ async function sendTestEmail(
 
   const { render, sendEmail } = emailConfig(req)
 
-  const parsedContent = await parseLexicalContent(broadcast.content!, payload.config)
+  const parsedContent = parseLexicalContent(broadcast.content!, payload.config)
 
   const fromAddress = formatFromAddress(broadcast.fromName!, broadcast.fromAddress!)
 
@@ -165,7 +176,7 @@ async function sendTestEmail(
  * required fields before rendering and sending.
  */
 export const sendTestEmailHandler = (
-  config: Pick<MobilizehubPluginConfig, 'email'>,
+  config: CollectionSlugOverrides & Pick<MobilizehubPluginConfig, 'email'>,
 ): PayloadHandler => {
   return async (req) => {
     const { payload } = req
@@ -187,7 +198,13 @@ export const sendTestEmailHandler = (
         return errorResponse(validation.code, validation.error, 400)
       }
 
-      return await sendTestEmail(req, validation.broadcastId, validation.testEmail, config.email)
+      return await sendTestEmail(
+        req,
+        getCollectionSlugs(config),
+        validation.broadcastId,
+        validation.testEmail,
+        config.email,
+      )
     } catch (error) {
       logger.error(error as Error, 'Error sending test email')
       return errorResponse(ErrorCodes.INTERNAL_ERROR, 'Error sending test email', 500)

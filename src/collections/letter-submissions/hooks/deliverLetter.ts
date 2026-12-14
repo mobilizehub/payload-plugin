@@ -2,6 +2,7 @@ import type { CollectionAfterChangeHook } from 'payload'
 
 import type { MobilizehubPluginConfig } from '../../../types/index.js'
 
+import { getCollectionSlugs } from '../../../utils/collection-slugs.js'
 import { formatFromAddress } from '../../../utils/email.js'
 import { textToHtml } from '../../../utils/text-to-html.js'
 
@@ -43,11 +44,10 @@ function buildLetterText(parts: (string | undefined)[]): string {
 export const createDeliverLetterHook = (
   pluginConfig: MobilizehubPluginConfig,
 ): CollectionAfterChangeHook => {
-  const contactsSlug = pluginConfig.contactsOverrides?.slug || 'contacts'
-  const emailsSlug = pluginConfig.emailsOverrides?.slug || 'emails'
-  const lettersSlug = pluginConfig.lettersOverrides?.slug || 'letters'
-  const letterSubmissionsSlug =
-    pluginConfig.letterSubmissionsOverrides?.slug || 'letterSubmissions'
+  const contactsSlug = getCollectionSlugs(pluginConfig).contacts
+  const emailsSlug = getCollectionSlugs(pluginConfig).emails
+  const lettersSlug = getCollectionSlugs(pluginConfig).letters
+  const letterSubmissionsSlug = getCollectionSlugs(pluginConfig).letterSubmissions
 
   return async ({ doc, operation, req }) => {
     // Only process on create
@@ -71,6 +71,8 @@ export const createDeliverLetterHook = (
         id: letterIdValue,
         collection: lettersSlug,
         depth: 0,
+        overrideAccess: true,
+        req,
       })
 
       if (!letter) {
@@ -103,6 +105,8 @@ export const createDeliverLetterHook = (
           id: typeof contactId === 'object' ? contactId.id : contactId,
           collection: contactsSlug,
           depth: 0,
+          overrideAccess: true,
+          req,
         })
       }
 
@@ -163,6 +167,8 @@ export const createDeliverLetterHook = (
           subject,
           to: targetEmail,
         },
+        overrideAccess: true,
+        req,
       })
 
       await payload.update({
@@ -170,13 +176,17 @@ export const createDeliverLetterHook = (
         collection: letterSubmissionsSlug,
         data: { email: email.id },
         overrideAccess: true,
+        req,
       })
 
       logger.info(`Sent letter ${doc.id} to ${targetEmail} for letter ${letterIdValue}`)
 
       return { ...doc, email: email.id }
     } catch (error) {
-      logger.error(error as Error, 'Error delivering letter')
+      logger.error(
+        { emailsCollection: emailsSlug, err: error, letterSubmission: doc.id },
+        `Letter not delivered for letter submission ${doc.id}`,
+      )
       // Don't throw - the submission should still succeed
     }
 

@@ -1,9 +1,19 @@
 import type { TextField } from 'payload'
 
 /**
+ * Lowercases a string and collapses anything that isn't a letter or digit into
+ * single hyphens, trimming them from the ends.
+ */
+const slugify = (input: string): string =>
+  input
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '')
+
+/**
  * Creates a 'slug' text field configuration for a Collection.
- * The slug is auto-generated from the title if not provided,
- * and is validated to ensure it is URL-friendly.
+ * The slug is generated from the document's `name` if not provided, and is
+ * normalised and validated to ensure it is URL-friendly.
  */
 export const createSlugField = (): TextField => {
   const field: TextField = {
@@ -13,30 +23,18 @@ export const createSlugField = (): TextField => {
       position: 'sidebar',
     },
     hooks: {
-      beforeChange: [
-        ({ data, value }) => {
-          /**
-           * Auto-generate slug from title if not provided
-           */
-          if (!value && data?.title) {
-            return data.title
-              .toLowerCase()
-              .replace(/[^a-z0-9]+/g, '-')
-              .replace(/^-+|-+$/g, '')
-          }
-          return value
-        },
-      ],
+      // Runs before validation: the field is required, so a slug generated any
+      // later would never be seen by the required check.
       beforeValidate: [
-        ({ operation, value }) => {
-          if (operation === 'create' && !value) {
-            return value
+        ({ siblingData, value }) => {
+          if (typeof value === 'string' && value.trim()) {
+            return slugify(value)
           }
-          // Ensure slug is URL-friendly
-          return value
-            ?.toLowerCase()
-            .replace(/[^a-z0-9-]/g, '-')
-            .replace(/-+/g, '-')
+
+          // `name` sits beside `slug`, so this holds even inside a named tab or group.
+          const name = (siblingData as { name?: unknown } | undefined)?.name
+
+          return typeof name === 'string' && name.trim() ? slugify(name) : value
         },
       ],
     },

@@ -172,10 +172,13 @@ describe('resendAdapter webhookHandler', () => {
     const payload = createWebhookPayload([{ type: 'sent', timestamp: 'earlier' }])
     const adapter = createAdapter(payload as unknown as Partial<BasePayload>)
 
-    await adapter.webhookHandler!({
-      ...createSignedRequest('email.delivered'),
-      payload,
-    } as unknown as PayloadRequest)
+    await adapter.webhookHandler!(
+      {
+        ...createSignedRequest('email.delivered'),
+        payload,
+      } as unknown as PayloadRequest,
+      { emailsSlug: 'emails' },
+    )
 
     expect(payload.update).toHaveBeenCalledTimes(1)
     expect(payload.update.mock.calls[0][0].data.activity.map((a) => a.type)).toEqual([
@@ -188,10 +191,13 @@ describe('resendAdapter webhookHandler', () => {
     const payload = createWebhookPayload([{ type: 'sent', timestamp: 'earlier' }])
     const adapter = createAdapter(payload as unknown as Partial<BasePayload>)
 
-    await adapter.webhookHandler!({
-      ...createSignedRequest('email.sent'),
-      payload,
-    } as unknown as PayloadRequest)
+    await adapter.webhookHandler!(
+      {
+        ...createSignedRequest('email.sent'),
+        payload,
+      } as unknown as PayloadRequest,
+      { emailsSlug: 'emails' },
+    )
 
     expect(payload.update).not.toHaveBeenCalled()
   })
@@ -203,10 +209,13 @@ describe('resendAdapter webhookHandler', () => {
     ])
     const adapter = createAdapter(payload as unknown as Partial<BasePayload>)
 
-    await adapter.webhookHandler!({
-      ...createSignedRequest('email.delivered'),
-      payload,
-    } as unknown as PayloadRequest)
+    await adapter.webhookHandler!(
+      {
+        ...createSignedRequest('email.delivered'),
+        payload,
+      } as unknown as PayloadRequest,
+      { emailsSlug: 'emails' },
+    )
 
     expect(payload.update).not.toHaveBeenCalled()
   })
@@ -219,10 +228,13 @@ describe('resendAdapter webhookHandler', () => {
     }
     const adapter = createAdapter(payload as unknown as Partial<BasePayload>)
 
-    const result = await adapter.webhookHandler!({
-      ...createSignedRequest('email.delivered'),
-      payload,
-    } as unknown as PayloadRequest)
+    const result = await adapter.webhookHandler!(
+      {
+        ...createSignedRequest('email.delivered'),
+        payload,
+      } as unknown as PayloadRequest,
+      { emailsSlug: 'emails' },
+    )
 
     expect(result?.status).toBe(503)
     expect(payload.update).not.toHaveBeenCalled()
@@ -232,10 +244,13 @@ describe('resendAdapter webhookHandler', () => {
     const payload = createWebhookPayload([{ type: 'sent', timestamp: 'earlier' }])
     const adapter = createAdapter(payload as unknown as Partial<BasePayload>)
 
-    const result = await adapter.webhookHandler!({
-      ...createSignedRequest('email.delivered'),
-      payload,
-    } as unknown as PayloadRequest)
+    const result = await adapter.webhookHandler!(
+      {
+        ...createSignedRequest('email.delivered'),
+        payload,
+      } as unknown as PayloadRequest,
+      { emailsSlug: 'emails' },
+    )
 
     expect(result).toBeUndefined()
   })
@@ -247,10 +262,13 @@ describe('resendAdapter webhookHandler', () => {
     ])
     const adapter = createAdapter(payload as unknown as Partial<BasePayload>)
 
-    await adapter.webhookHandler!({
-      ...createSignedRequest('email.opened'),
-      payload,
-    } as unknown as PayloadRequest)
+    await adapter.webhookHandler!(
+      {
+        ...createSignedRequest('email.opened'),
+        payload,
+      } as unknown as PayloadRequest,
+      { emailsSlug: 'emails' },
+    )
 
     expect(payload.update.mock.calls[0][0].data.activity.map((a) => a.type)).toEqual([
       'sent',

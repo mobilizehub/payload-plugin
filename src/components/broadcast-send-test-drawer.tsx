@@ -4,13 +4,12 @@ import { Button, Drawer, toast, useDocumentInfo, useFormModified, useModal } fro
 import React, { useCallback, useState } from 'react'
 
 import { isValidEmail } from '../utils/email.js'
+import { usePluginApi } from './use-plugin-api.js'
 
 interface TestBroadcastDrawerProps {
   broadcastId?: string
   buttonLabel?: string
 }
-
-const apiEndpoint = '/api/send-test-email'
 
 export const SendTestBroadcastDrawer: React.FC<TestBroadcastDrawerProps> = ({
   buttonLabel = 'Test email',
@@ -21,6 +20,7 @@ export const SendTestBroadcastDrawer: React.FC<TestBroadcastDrawerProps> = ({
   const { id, initialData } = useDocumentInfo()
   const { toggleModal } = useModal()
   const modified = useFormModified()
+  const post = usePluginApi()
 
   const isDraft = initialData?.status === 'draft'
 
@@ -41,35 +41,19 @@ export const SendTestBroadcastDrawer: React.FC<TestBroadcastDrawerProps> = ({
 
     setIsLoading(true)
 
-    try {
-      const response = await fetch(apiEndpoint, {
-        body: JSON.stringify({
-          broadcastId: id,
-          testEmail: email,
-        }),
-        headers: {
-          'Content-Type': 'application/json',
-        },
-        method: 'POST',
-      })
+    const result = await post('/send-test-email', { broadcastId: id, testEmail: email })
 
-      const data = await response.json()
+    setIsLoading(false)
 
-      if (response.ok) {
-        setEmail('') // Clear the input
-        toast.success('Test broadcast sent successfully')
-        toggleModal(drawerSlug)
-      } else {
-        toast.error('Failed to send test broadcast')
-        setError(data.message || 'Failed to send test broadcast')
-      }
-    } catch {
+    if (result.ok) {
+      setEmail('')
+      toast.success('Test broadcast sent successfully')
+      toggleModal(drawerSlug)
+    } else {
       toast.error('Failed to send test broadcast')
-      setError('An error occurred while sending the test broadcast')
-    } finally {
-      setIsLoading(false)
+      setError(result.error)
     }
-  }, [email, id, toggleModal])
+  }, [email, id, post, toggleModal])
 
   if (!id) {
     return null
@@ -88,11 +72,11 @@ export const SendTestBroadcastDrawer: React.FC<TestBroadcastDrawerProps> = ({
               <div
                 className="field-type"
                 style={{
-                  backgroundColor: 'var(--theme-error-50)',
-                  border: '1px solid var(--theme-error-500)',
+                  backgroundColor: 'var(--color-bg-danger-tertiary)',
+                  border: '1px solid var(--color-border-danger)',
                   borderRadius: '4px',
-                  color: 'var(--theme-error-900)',
-                  marginBottom: 'var(--base-unit)',
+                  color: 'var(--color-text-danger)',
+                  marginBottom: 'var(--spacer-3)',
                   padding: '0.75rem',
                 }}
               >

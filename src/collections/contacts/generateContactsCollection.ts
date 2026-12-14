@@ -2,9 +2,8 @@ import type { CollectionConfig, Field } from 'payload'
 
 import iso from 'i18n-iso-countries'
 
-import type { MobilizehubPluginConfig } from '../../types/index.js'
-
 import { authenticated } from '../../access/authenticated.js'
+import { type CollectionSlugOverrides, getCollectionSlugs } from '../../utils/collection-slugs.js'
 
 /**
  * Generates country options for the country select field.
@@ -36,7 +35,7 @@ const countryOptions = Object.entries(iso.getNames('en', { select: 'official' })
  * ```
  */
 export const generateContactsCollection = (
-  contactsConfig: Pick<MobilizehubPluginConfig, 'contactsOverrides'>,
+  contactsConfig: CollectionSlugOverrides,
 ): CollectionConfig => {
   const defaultFields: Field[] = [
     {
@@ -46,7 +45,7 @@ export const generateContactsCollection = (
         position: 'sidebar',
       },
       hasMany: true,
-      relationTo: 'tags',
+      relationTo: getCollectionSlugs(contactsConfig).tags,
     },
     {
       type: 'tabs',
@@ -119,7 +118,7 @@ export const generateContactsCollection = (
               admin: {
                 description: 'Form submissions made by this contact',
               },
-              collection: 'formSubmissions',
+              collection: getCollectionSlugs(contactsConfig).formSubmissions,
               on: 'contact',
             },
           ],
@@ -147,15 +146,17 @@ export const generateContactsCollection = (
   ]
 
   const config: CollectionConfig = {
-    ...(contactsConfig?.contactsOverrides || {}),
-    slug: contactsConfig.contactsOverrides?.slug || 'contacts',
+    // Payload 4 keeps version history by default; these records don't need it.
+    versions: false,
+    ...(contactsConfig.contactsOverrides || {}),
+    slug: getCollectionSlugs(contactsConfig).contacts,
     access: {
       read: authenticated,
-      ...(contactsConfig?.contactsOverrides?.access || {}),
+      ...(contactsConfig.contactsOverrides?.access || {}),
     },
     admin: {
-      useAsTitle: contactsConfig?.contactsOverrides?.admin?.useAsTitle || 'email',
-      ...(contactsConfig?.contactsOverrides?.admin || {}),
+      useAsTitle: contactsConfig.contactsOverrides?.admin?.useAsTitle || 'email',
+      ...(contactsConfig.contactsOverrides?.admin || {}),
     },
     fields: contactsConfig.contactsOverrides?.fields
       ? contactsConfig.contactsOverrides.fields({ defaultFields })

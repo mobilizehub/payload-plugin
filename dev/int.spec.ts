@@ -1,13 +1,23 @@
 import type { Payload, SanitizedConfig } from 'payload'
 
 import configPromise from '@payload-config'
-import { getPayload } from 'payload'
+import { createPayloadRequest, getPayload } from 'payload'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 
 import type { EmailMessage, MobilizehubPluginConfig } from '../src/types/index.js'
 
+import { MetricsCards } from '../src/components/broadcast-metrics-card.js'
+import {
+  broadcastAudienceHandler,
+  broadcastPreviewHandler,
+  cancelBroadcastHandler,
+} from '../src/endpoints/broadcastAdminHandlers.js'
+import { formSubmissionHandler } from '../src/endpoints/formSubmissionHandler.js'
 import { letterSubmissionHandler } from '../src/endpoints/letterSubmissionHandler.js'
+import { petitionSignatureHandler } from '../src/endpoints/petitionSignatureHandler.js'
+import { sendBroadcastHandler } from '../src/endpoints/sendBroadcastHandler.js'
 import { unsubscribeHandler } from '../src/endpoints/unsubscribeHandler.js'
+import { createSendBroadcastsTask } from '../src/tasks/sendBroadcastsTask.js'
 import { createSendEmailTask } from '../src/tasks/sendEmailTask.js'
 import { generateUnsubscribeToken } from '../src/utils/unsubscribe-token.js'
 import { sentEmails } from './helpers/recordingEmailAdapter.js'
@@ -17,16 +27,16 @@ let config: SanitizedConfig
 
 const lexicalContent = {
   root: {
-    type: 'root',
+    type: 'root' as const,
     children: [
       {
-        type: 'paragraph',
+        type: 'paragraph' as const,
         children: [
           {
-            type: 'text',
+            type: 'text' as const,
             detail: 0,
             format: 0,
-            mode: 'normal',
+            mode: 'normal' as const,
             style: '',
             text: 'Hello',
             version: 1,
@@ -85,6 +95,7 @@ describe('Plugin integration tests', () => {
           blocks: [],
           status: 'published',
         },
+        overrideAccess: true,
       })
 
       expect(page.name).toBe('Home')
@@ -110,6 +121,7 @@ describe('Plugin integration tests', () => {
           subject: 'Idempotency check',
           to: 'all',
         },
+        overrideAccess: true,
       })
 
       const contact = await payload.create({
@@ -120,6 +132,7 @@ describe('Plugin integration tests', () => {
           firstName: 'Ida',
           lastName: 'Potent',
         },
+        overrideAccess: true,
       })
 
       const pluginConfig = {
@@ -147,6 +160,7 @@ describe('Plugin integration tests', () => {
 
       const { docs } = await payload.find({
         collection: 'emails',
+        overrideAccess: true,
         where: {
           and: [{ broadcast: { equals: broadcast.id } }, { contact: { equals: contact.id } }],
         },
@@ -174,6 +188,7 @@ describe('Plugin integration tests', () => {
         collection: 'emailUnsubscribeTokens',
         depth: 0,
         disableErrors: true,
+        overrideAccess: true,
       })
 
       expect(token?.emailId).toBe(email.id)
@@ -191,6 +206,7 @@ describe('Plugin integration tests', () => {
           subject: 'Duplicate check',
           to: 'all',
         },
+        overrideAccess: true,
       })
 
       const contact = await payload.create({
@@ -201,6 +217,7 @@ describe('Plugin integration tests', () => {
           firstName: 'Dupe',
           lastName: 'Check',
         },
+        overrideAccess: true,
       })
 
       const data = {
@@ -213,9 +230,11 @@ describe('Plugin integration tests', () => {
         to: contact.email,
       }
 
-      await payload.create({ collection: 'emails', data })
+      await payload.create({ collection: 'emails', data, overrideAccess: true })
 
-      await expect(payload.create({ collection: 'emails', data })).rejects.toThrow()
+      await expect(
+        payload.create({ collection: 'emails', data, overrideAccess: true }),
+      ).rejects.toThrow()
     })
   })
 
@@ -227,6 +246,7 @@ describe('Plugin integration tests', () => {
       const tag = await payload.create({
         collection: 'tags',
         data: { name: `Letter writers ${suffix}` },
+        overrideAccess: true,
       })
 
       const letter = await payload.create({
@@ -247,6 +267,7 @@ describe('Plugin integration tests', () => {
           tags: [tag.id],
           target: 'Joe Smith',
         },
+        overrideAccess: true,
       })
 
       const before = sentEmails.length
@@ -266,6 +287,7 @@ describe('Plugin integration tests', () => {
 
       const { docs: submissions } = await payload.find({
         collection: 'letterSubmissions',
+        overrideAccess: true,
         where: { letter: { equals: letter.id } },
       })
 
@@ -275,6 +297,7 @@ describe('Plugin integration tests', () => {
 
       const { docs: emails } = await payload.find({
         collection: 'emails',
+        overrideAccess: true,
         where: { letterSubmission: { equals: submissions[0].id } },
       })
 
@@ -301,6 +324,7 @@ describe('Plugin integration tests', () => {
 
       const { docs: contacts } = await payload.find({
         collection: 'contacts',
+        overrideAccess: true,
         where: { email: { equals: contactEmail } },
       })
 
@@ -320,17 +344,20 @@ describe('Plugin integration tests', () => {
           firstName: 'Una',
           lastName: 'Subscribe',
         },
+        overrideAccess: true,
       })
 
       const email = await payload.create({
         collection: 'emails',
         data: {
+          contact: contact.id,
           from: 'dev@mobilizehub.com',
           html: '<p>body</p>',
           status: 'sent',
           subject: 'Unsubscribe check',
           to: contact.email,
         },
+        overrideAccess: true,
       })
 
       const tokenId = crypto.randomUUID()
@@ -338,9 +365,10 @@ describe('Plugin integration tests', () => {
       await payload.create({
         collection: 'emailUnsubscribeTokens',
         data: { id: tokenId, emailId: email.id },
+        overrideAccess: true,
       })
 
-      const handler = unsubscribeHandler()
+      const handler = unsubscribeHandler({})
       const response = await handler({
         json: () => Promise.resolve({ token: generateUnsubscribeToken({ tokenId }) }),
         payload,
@@ -348,9 +376,709 @@ describe('Plugin integration tests', () => {
 
       expect(response.status).toBe(200)
 
-      const updated = await payload.findByID({ id: contact.id, collection: 'contacts' })
+      const updated = await payload.findByID({
+        id: contact.id,
+        collection: 'contacts',
+        overrideAccess: true,
+      })
 
       expect(updated.emailOptIn).toBe(false)
+    })
+
+    it("uses an old link, finds the email's contact after an address change, and records it", async () => {
+      const suffix = Date.now()
+
+      const contact = await payload.create({
+        collection: 'contacts',
+        data: { email: `moved-${suffix}@example.com`, emailOptIn: true },
+        overrideAccess: true,
+      })
+
+      const email = await payload.create({
+        collection: 'emails',
+        data: {
+          contact: contact.id,
+          from: 'dev@mobilizehub.com',
+          html: '<p>body</p>',
+          status: 'delivered',
+          subject: 'Old newsletter',
+          to: `old-address-${suffix}@example.com`,
+        },
+        overrideAccess: true,
+      })
+
+      const tokenId = crypto.randomUUID()
+
+      await payload.create({
+        collection: 'emailUnsubscribeTokens',
+        data: { id: tokenId, emailId: email.id },
+        overrideAccess: true,
+      })
+
+      // A link from an email sent a year ago.
+      const realNow = Date.now
+      Date.now = () => realNow() - 365 * 24 * 60 * 60 * 1000
+      const token = generateUnsubscribeToken({ tokenId })
+      Date.now = realNow
+
+      const response = await unsubscribeHandler({})(
+        await createPayloadRequest({
+          payload,
+          req: { json: () => Promise.resolve({ token }) },
+          user: null,
+        }),
+      )
+
+      expect(response.status).toBe(200)
+
+      const updatedContact = await payload.findByID({
+        id: contact.id,
+        collection: 'contacts',
+        overrideAccess: true,
+      })
+      const updatedEmail = await payload.findByID({
+        id: email.id,
+        collection: 'emails',
+        overrideAccess: true,
+      })
+
+      expect(updatedContact.emailOptIn).toBe(false)
+      expect(updatedEmail.status).toBe('unsubscribed')
+      expect(updatedEmail.activity?.map((entry) => entry.type)).toEqual(['unsubscribed'])
+    })
+  })
+
+  describe('broadcast drafts', () => {
+    const createDraft = () =>
+      payload.create({
+        collection: 'broadcasts',
+        data: {
+          name: `Access broadcast ${Date.now()}`,
+          content: lexicalContent,
+          fromAddress: 'dev@mobilizehub.com',
+          fromName: 'Dev',
+          subject: 'Original subject',
+        },
+        overrideAccess: true,
+      })
+
+    it('rejects edits from a logged-out request', async () => {
+      const broadcast = await createDraft()
+
+      await expect(
+        payload.update({
+          id: broadcast.id,
+          collection: 'broadcasts',
+          data: { subject: 'Changed by a stranger' },
+          overrideAccess: false,
+          user: null,
+        }),
+      ).rejects.toThrow()
+
+      const unchanged = await payload.findByID({
+        id: broadcast.id,
+        collection: 'broadcasts',
+        overrideAccess: true,
+      })
+
+      expect(unchanged.subject).toBe('Original subject')
+    })
+
+    it('lets a logged-in user edit a draft', async () => {
+      const broadcast = await createDraft()
+      const {
+        docs: [user],
+      } = await payload.find({ collection: 'users', limit: 1, overrideAccess: true })
+
+      const updated = await payload.update({
+        id: broadcast.id,
+        collection: 'broadcasts',
+        data: { subject: 'Changed by an editor' },
+        overrideAccess: false,
+        user,
+      })
+
+      expect(updated.subject).toBe('Changed by an editor')
+    })
+  })
+
+  describe('broadcast sending from the admin', () => {
+    const recordingEmail = (sent: EmailMessage[]) =>
+      (() => ({
+        name: 'recording-adapter',
+        defaultFromAddress: 'dev@mobilizehub.com',
+        defaultFromName: 'Dev',
+        render: ({ html, subject }: EmailMessage) => `<h1>${subject}</h1>${html}`,
+        sendEmail: (message: EmailMessage) => {
+          sent.push(message)
+          return Promise.resolve({ providerId: `provider-${sent.length}` })
+        },
+      })) as unknown as MobilizehubPluginConfig['email']
+
+    const editorRequest = async (json: unknown) => {
+      const {
+        docs: [user],
+      } = await payload.find({ collection: 'users', limit: 1, overrideAccess: true })
+
+      return createPayloadRequest({
+        payload,
+        req: { json: () => Promise.resolve(json) },
+        user,
+      })
+    }
+
+    const call = async (handler: ReturnType<typeof sendBroadcastHandler>, json: unknown) => {
+      const response = await handler(await editorRequest(json))
+      return {
+        body: (await response.json()) as { data?: Record<string, unknown>; error?: { message: string } },
+        status: response.status,
+      }
+    }
+
+    const createTaggedBroadcast = async (contacts: number) => {
+      const suffix = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`
+
+      const tag = await payload.create({
+        collection: 'tags',
+        data: { name: `Admin tag ${suffix}` },
+        overrideAccess: true,
+      })
+
+      for (let i = 0; i < contacts; i++) {
+        await payload.create({
+          collection: 'contacts',
+          data: {
+            email: `admin-${suffix}-${i}@example.com`,
+            emailOptIn: true,
+            firstName: 'Ada',
+            tags: [tag.id],
+          },
+          overrideAccess: true,
+        })
+      }
+
+      // Opted out, so outside the audience.
+      await payload.create({
+        collection: 'contacts',
+        data: {
+          email: `admin-${suffix}-out@example.com`,
+          emailOptIn: false,
+          firstName: 'Otto',
+          tags: [tag.id],
+        },
+        overrideAccess: true,
+      })
+
+      return payload.create({
+        collection: 'broadcasts',
+        data: {
+          name: `Admin broadcast ${suffix}`,
+          content: lexicalContent,
+          fromAddress: 'dev@mobilizehub.com',
+          fromName: 'Dev',
+          subject: `Admin check ${suffix}`,
+          tags: [tag.id],
+          to: 'tags',
+        },
+        overrideAccess: true,
+      })
+    }
+
+    const findBroadcast = (id: number | string) =>
+      payload.findByID({ id, collection: 'broadcasts', overrideAccess: true })
+
+    it('counts the audience of opted-in contacts with the tags', async () => {
+      const broadcast = await createTaggedBroadcast(2)
+
+      const { body, status } = await call(broadcastAudienceHandler({}), {
+        broadcastId: broadcast.id,
+      })
+
+      expect(status).toBe(200)
+      expect(body.data?.count).toBe(2)
+    })
+
+    it('rejects admin endpoints without a logged-in user', async () => {
+      const broadcast = await createTaggedBroadcast(1)
+      const request = await createPayloadRequest({
+        payload,
+        req: { json: () => Promise.resolve({ broadcastId: broadcast.id }) },
+        user: null,
+      })
+
+      const response = await broadcastAudienceHandler({})(request)
+      expect(response.status).toBe(401)
+    })
+
+    it('sends now, recording the audience size', async () => {
+      const broadcast = await createTaggedBroadcast(2)
+
+      const { body, status } = await call(sendBroadcastHandler({}), { broadcastId: broadcast.id })
+
+      expect(status).toBe(200)
+      expect(body.data?.contactsCount).toBe(2)
+
+      const updated = await findBroadcast(broadcast.id)
+      expect(updated.status).toBe('sending')
+      expect(updated.meta?.contactsCount).toBe(2)
+
+      // Tidy up so later tests' send-broadcasts runs pick their own broadcast.
+      await call(cancelBroadcastHandler({}), { broadcastId: broadcast.id })
+    })
+
+    it('schedules a broadcast, then the job starts it once due and records sentAt', async () => {
+      const broadcast = await createTaggedBroadcast(1)
+      const later = new Date(Date.now() + 60 * 60 * 1000).toISOString()
+
+      const { status } = await call(sendBroadcastHandler({}), {
+        broadcastId: broadcast.id,
+        scheduledAt: later,
+      })
+
+      expect(status).toBe(200)
+      let updated = await findBroadcast(broadcast.id)
+      expect(updated.status).toBe('scheduled')
+      expect(new Date(updated.scheduledAt as string).toISOString()).toBe(later)
+
+      // A second send while scheduled is refused.
+      const again = await call(sendBroadcastHandler({}), { broadcastId: broadcast.id })
+      expect(again.status).toBe(400)
+
+      // Not due yet, so the job leaves it scheduled.
+      const runTask = createSendBroadcastsTask({} as MobilizehubPluginConfig).handler as (
+        args: unknown,
+      ) => Promise<unknown>
+      await runTask({ req: await editorRequest(undefined) })
+      expect((await findBroadcast(broadcast.id)).status).toBe('scheduled')
+
+      // Make it due.
+      await payload.update({
+        id: broadcast.id,
+        collection: 'broadcasts',
+        data: { scheduledAt: new Date(Date.now() - 1000).toISOString() },
+        overrideAccess: true,
+      })
+
+      for (let run = 0; run < 20 && updated.status !== 'sent'; run++) {
+        await runTask({ req: await editorRequest(undefined) })
+        updated = await findBroadcast(broadcast.id)
+      }
+
+      expect(updated.status).toBe('sent')
+      expect(updated.scheduledAt).toBeFalsy()
+      expect(updated.sentAt).toBeTruthy()
+      expect(updated.meta?.processedCount).toBe(1)
+    })
+
+    it('unschedules a scheduled broadcast back to draft', async () => {
+      const broadcast = await createTaggedBroadcast(1)
+
+      await call(sendBroadcastHandler({}), {
+        broadcastId: broadcast.id,
+        scheduledAt: new Date(Date.now() + 60 * 60 * 1000).toISOString(),
+      })
+
+      const { body, status } = await call(cancelBroadcastHandler({}), {
+        broadcastId: broadcast.id,
+      })
+
+      expect(status).toBe(200)
+      expect(body.data?.status).toBe('draft')
+
+      const updated = await findBroadcast(broadcast.id)
+      expect(updated.status).toBe('draft')
+      expect(updated.scheduledAt).toBeFalsy()
+    })
+
+    it('cancelling a sending broadcast stops emails that have not gone out', async () => {
+      const broadcast = await createTaggedBroadcast(1)
+      const sent: EmailMessage[] = []
+
+      await call(sendBroadcastHandler({}), { broadcastId: broadcast.id })
+      const { body } = await call(cancelBroadcastHandler({}), { broadcastId: broadcast.id })
+      expect(body.data?.status).toBe('cancelled')
+
+      const contact = (
+        await payload.find({
+          collection: 'contacts',
+          limit: 1,
+          overrideAccess: true,
+          where: { tags: { in: [(broadcast.tags as { id: number | string }[])[0].id] } },
+        })
+      ).docs[0]
+
+      const runEmail = createSendEmailTask({ email: recordingEmail(sent) })
+        .handler as (args: unknown) => Promise<{ output: { success: boolean } }>
+
+      const result = await runEmail({
+        input: { broadcastId: broadcast.id, contactId: contact.id },
+        req: { payload },
+      })
+
+      expect(result.output.success).toBe(false)
+      expect(sent).toHaveLength(0)
+
+      // A draft can't be cancelled.
+      const draft = await createTaggedBroadcast(0)
+      const refused = await call(cancelBroadcastHandler({}), { broadcastId: draft.id })
+      expect(refused.status).toBe(400)
+    })
+
+    it('previews unsaved content with the email template', async () => {
+      const { body, status } = await call(
+        broadcastPreviewHandler({ email: recordingEmail([]) }),
+        {
+          content: lexicalContent,
+          fromAddress: 'dev@mobilizehub.com',
+          fromName: 'Dev',
+          subject: 'Preview subject',
+        },
+      )
+
+      expect(status).toBe(200)
+      expect(body.data?.html).toContain('<h1>Preview subject</h1>')
+      expect(body.data?.html).toContain('Hello')
+    })
+
+    it('a duplicated broadcast starts as a fresh draft', async () => {
+      const copy = await payload.create({
+        collection: 'broadcasts',
+        data: {
+          name: `Duplicate ${Date.now()}`,
+          content: lexicalContent,
+          fromAddress: 'dev@mobilizehub.com',
+          fromName: 'Dev',
+          meta: { contactsCount: 5, lastProcessedContactId: '9', processedCount: 5 },
+          sentAt: new Date().toISOString(),
+          status: 'sent',
+          subject: 'Copied',
+        },
+        overrideAccess: true,
+      })
+
+      expect(copy.status).toBe('draft')
+      expect(copy.sentAt).toBeFalsy()
+      expect(copy.meta?.processedCount).toBe(0)
+      expect(copy.meta?.lastProcessedContactId).toBeFalsy()
+    })
+  })
+
+  describe('slug field', () => {
+    it('generates the slug from the name when none is given', async () => {
+      const suffix = Date.now()
+
+      const form = await payload.create({
+        collection: 'forms',
+        // The slug is deliberately left out.
+        data: { name: `Spring Rally ${suffix}!` } as never,
+        overrideAccess: true,
+      })
+
+      expect(form.slug).toBe(`spring-rally-${suffix}`)
+    })
+  })
+
+  // Payload 4 checks access on Local API calls by default. These run with a real
+  // request that has no user, as an anonymous visitor or a job runner would.
+  describe('without a logged-in user', () => {
+    const anonymousRequest = (json?: unknown) =>
+      createPayloadRequest({
+        payload,
+        req: json === undefined ? {} : { json: () => Promise.resolve(json) },
+        user: null,
+      })
+
+    const contactContactFields = [
+      { blockType: 'email' as const, label: 'Email', required: true },
+      { blockType: 'firstName' as const, label: 'First Name', required: true },
+    ]
+
+    const tagIdsOf = (tags: unknown) =>
+      ((tags as ({ id: number | string } | number | string)[] | undefined) ?? []).map((t) =>
+        typeof t === 'object' ? t.id : t,
+      )
+
+    it('a form submission creates a contact and applies the form tags', async () => {
+      const suffix = Date.now()
+      const contactEmail = `form-${suffix}@example.com`
+
+      const tag = await payload.create({
+        collection: 'tags',
+        data: { name: `Form tag ${suffix}` },
+        overrideAccess: true,
+      })
+
+      const form = await payload.create({
+        collection: 'forms',
+        data: {
+          name: `Form ${suffix}`,
+          slug: `form-${suffix}`,
+          contactFields: contactContactFields,
+          status: 'published',
+          tags: [tag.id],
+        },
+        overrideAccess: true,
+      })
+
+      const handler = formSubmissionHandler({} as MobilizehubPluginConfig)
+      const response = await handler(
+        await anonymousRequest({
+          data: { email: contactEmail, firstName: 'Fern' },
+          formId: form.id,
+        }),
+      )
+
+      expect(response.status).toBe(201)
+
+      const { docs: contacts } = await payload.find({
+        collection: 'contacts',
+        overrideAccess: true,
+        where: { email: { equals: contactEmail } },
+      })
+
+      expect(contacts).toHaveLength(1)
+      expect(tagIdsOf(contacts[0].tags)).toContain(tag.id)
+
+      const { docs: submissions } = await payload.find({
+        collection: 'formSubmissions',
+        overrideAccess: true,
+        where: { form: { equals: form.id } },
+      })
+
+      expect(submissions).toHaveLength(1)
+
+      const linked = submissions[0].contact
+
+      expect(typeof linked === 'object' ? linked?.id : linked).toBe(contacts[0].id)
+    })
+
+    it("a form's autoresponse is sent with its reply-to address", async () => {
+      const suffix = Date.now()
+      const contactEmail = `autoresponse-${suffix}@example.com`
+
+      const form = await payload.create({
+        collection: 'forms',
+        data: {
+          name: `Autoresponse form ${suffix}`,
+          slug: `autoresponse-form-${suffix}`,
+          autoresponse: {
+            content: lexicalContent,
+            enabled: true,
+            fromAddress: 'dev@mobilizehub.com',
+            fromName: 'Dev',
+            replyTo: 'organiser@mobilizehub.com',
+            subject: 'Thanks for joining',
+          },
+          contactFields: contactContactFields,
+          status: 'published',
+        },
+        overrideAccess: true,
+      })
+
+      const before = sentEmails.length
+      const handler = formSubmissionHandler({} as MobilizehubPluginConfig)
+      const response = await handler(
+        await anonymousRequest({
+          data: { email: contactEmail, firstName: 'Ash' },
+          formId: form.id,
+        }),
+      )
+
+      expect(response.status).toBe(201)
+
+      // The autoresponse is queued, not sent during the request.
+      expect(sentEmails.slice(before).filter((m) => m.to === contactEmail)).toHaveLength(0)
+
+      await payload.jobs.run({ overrideAccess: true, queue: 'send-emails' })
+
+      const sent = sentEmails.slice(before).filter((m) => m.to === contactEmail)
+
+      expect(sent).toHaveLength(1)
+      expect(sent[0].replyTo).toBe('organiser@mobilizehub.com')
+    })
+
+    it("a form set to redirect returns the form's URL", async () => {
+      const suffix = Date.now()
+
+      const form = await payload.create({
+        collection: 'forms',
+        data: {
+          name: `Redirect form ${suffix}`,
+          slug: `redirect-form-${suffix}`,
+          confirmationType: 'redirect',
+          contactFields: contactContactFields,
+          status: 'published',
+          url: '/thank-you',
+        },
+        overrideAccess: true,
+      })
+
+      const handler = formSubmissionHandler({} as MobilizehubPluginConfig)
+      const response = await handler(
+        await anonymousRequest({
+          data: { email: `redirect-${suffix}@example.com`, firstName: 'Rae' },
+          formId: form.id,
+        }),
+      )
+      const body = (await response.json()) as { data: { confirmation: unknown } }
+
+      expect(response.status).toBe(201)
+      expect(body.data.confirmation).toEqual({ type: 'redirect', redirect: '/thank-you' })
+    })
+
+    it('rejects a redirect form without a safe URL', async () => {
+      const create = (url?: string) =>
+        payload.create({
+          collection: 'forms',
+          data: {
+            name: `Bad redirect ${Date.now()}`,
+            confirmationType: 'redirect',
+            status: 'draft',
+            url,
+          } as never,
+          overrideAccess: true,
+        })
+
+      await expect(create('javascript:alert(1)')).rejects.toThrow()
+      await expect(create()).rejects.toThrow()
+    })
+
+    it('a petition signature creates a contact and applies the petition tags', async () => {
+      const suffix = Date.now()
+      const contactEmail = `petition-${suffix}@example.com`
+
+      const tag = await payload.create({
+        collection: 'tags',
+        data: { name: `Petition tag ${suffix}` },
+        overrideAccess: true,
+      })
+
+      const petition = await payload.create({
+        collection: 'petitions',
+        data: {
+          name: `Petition ${suffix}`,
+          slug: `petition-${suffix}`,
+          contactFields: contactContactFields,
+          status: 'published',
+          tags: [tag.id],
+          target: 'The Council',
+        },
+        overrideAccess: true,
+      })
+
+      const handler = petitionSignatureHandler({} as MobilizehubPluginConfig)
+      const response = await handler(
+        await anonymousRequest({
+          data: { email: contactEmail, firstName: 'Pia' },
+          petitionId: petition.id,
+        }),
+      )
+
+      expect(response.status).toBe(201)
+
+      const { docs: contacts } = await payload.find({
+        collection: 'contacts',
+        overrideAccess: true,
+        where: { email: { equals: contactEmail } },
+      })
+
+      expect(contacts).toHaveLength(1)
+      expect(tagIdsOf(contacts[0].tags)).toContain(tag.id)
+    })
+
+    it('the send-broadcasts job queues an email for each matching contact', async () => {
+      const suffix = Date.now()
+
+      const tag = await payload.create({
+        collection: 'tags',
+        data: { name: `Broadcast tag ${suffix}` },
+        overrideAccess: true,
+      })
+
+      await payload.create({
+        collection: 'contacts',
+        data: {
+          email: `broadcast-${suffix}@example.com`,
+          emailOptIn: true,
+          firstName: 'Bea',
+          tags: [tag.id],
+        },
+        overrideAccess: true,
+      })
+
+      const broadcast = await payload.create({
+        collection: 'broadcasts',
+        data: {
+          name: `Sending broadcast ${suffix}`,
+          content: lexicalContent,
+          fromAddress: 'dev@mobilizehub.com',
+          fromName: 'Dev',
+          subject: 'Broadcast check',
+          tags: [tag.id],
+          to: 'tags',
+        },
+        overrideAccess: true,
+      })
+
+      // Mirrors the send endpoint, which moves a draft to 'sending'.
+      await payload.update({
+        id: broadcast.id,
+        collection: 'broadcasts',
+        data: {
+          meta: { contactsCount: 1, lastProcessedContactId: null, processedCount: 0 },
+          status: 'sending',
+        },
+        overrideAccess: true,
+      })
+
+      const task = createSendBroadcastsTask({} as MobilizehubPluginConfig)
+      const runTask = task.handler as (args: unknown) => Promise<{ output: { success: boolean } }>
+
+      // Each run handles one batch of the oldest 'sending' broadcast, and the test
+      // database persists between runs, so keep running until this broadcast is sent.
+      let updated = await payload.findByID({
+        id: broadcast.id,
+        collection: 'broadcasts',
+        overrideAccess: true,
+      })
+
+      for (let run = 0; run < 20 && updated.status !== 'sent'; run++) {
+        const result = await runTask({ req: await anonymousRequest() })
+        expect(result.output.success).toBe(true)
+
+        updated = await payload.findByID({
+          id: broadcast.id,
+          collection: 'broadcasts',
+          overrideAccess: true,
+        })
+      }
+
+      expect(updated.status).toBe('sent')
+      expect(updated.meta?.processedCount).toBe(1)
+    })
+
+    it('the broadcast metrics card renders counts', async () => {
+      const broadcast = await payload.create({
+        collection: 'broadcasts',
+        data: {
+          name: `Metrics broadcast ${Date.now()}`,
+          content: lexicalContent,
+          fromAddress: 'dev@mobilizehub.com',
+          fromName: 'Dev',
+          subject: 'Metrics check',
+        },
+        overrideAccess: true,
+      })
+
+      // Rendered by Payload with `payload` but no user.
+      const card = await MetricsCards({
+        broadcastsSlug: 'broadcasts',
+        data: { id: broadcast.id },
+        emailsSlug: 'emails',
+        payload,
+      })
+
+      expect(card).not.toBeNull()
     })
   })
 })

@@ -23,7 +23,7 @@ function getIconForEventType(type: EmailEvent['type']): React.ReactNode {
         <svg
           fill="none"
           height="14"
-          stroke="var(--theme-elevation-500)"
+          stroke="var(--color-icon-secondary)"
           strokeLinecap="round"
           strokeLinejoin="round"
           strokeWidth="2"
@@ -44,7 +44,7 @@ function getIconForEventType(type: EmailEvent['type']): React.ReactNode {
         <svg
           fill="none"
           height="14"
-          stroke="var(--theme-elevation-500)"
+          stroke="var(--color-icon-secondary)"
           strokeLinecap="round"
           strokeLinejoin="round"
           strokeWidth="2"
@@ -62,7 +62,7 @@ function getIconForEventType(type: EmailEvent['type']): React.ReactNode {
         <svg
           fill="none"
           height="14"
-          stroke="var(--theme-elevation-500)"
+          stroke="var(--color-icon-secondary)"
           strokeLinecap="round"
           strokeLinejoin="round"
           strokeWidth="2"
@@ -78,7 +78,7 @@ function getIconForEventType(type: EmailEvent['type']): React.ReactNode {
         <svg
           fill="none"
           height="14"
-          stroke="var(--theme-elevation-500)"
+          stroke="var(--color-icon-secondary)"
           strokeLinecap="round"
           strokeLinejoin="round"
           strokeWidth="2"
@@ -96,7 +96,7 @@ function getIconForEventType(type: EmailEvent['type']): React.ReactNode {
         <svg
           fill="none"
           height="14"
-          stroke="var(--theme-elevation-500)"
+          stroke="var(--color-icon-secondary)"
           strokeLinecap="round"
           strokeLinejoin="round"
           strokeWidth="2"
@@ -115,7 +115,7 @@ function getIconForEventType(type: EmailEvent['type']): React.ReactNode {
         <svg
           fill="none"
           height="14"
-          stroke="var(--theme-elevation-500)"
+          stroke="var(--color-icon-secondary)"
           strokeLinecap="round"
           strokeLinejoin="round"
           strokeWidth="2"
@@ -134,7 +134,7 @@ function getIconForEventType(type: EmailEvent['type']): React.ReactNode {
         <svg
           fill="none"
           height="14"
-          stroke="var(--theme-elevation-500)"
+          stroke="var(--color-icon-secondary)"
           strokeLinecap="round"
           strokeLinejoin="round"
           strokeWidth="2"
@@ -152,7 +152,7 @@ function getIconForEventType(type: EmailEvent['type']): React.ReactNode {
         <svg
           fill="none"
           height="14"
-          stroke="var(--theme-elevation-500)"
+          stroke="var(--color-icon-secondary)"
           strokeLinecap="round"
           strokeLinejoin="round"
           strokeWidth="2"
@@ -169,7 +169,7 @@ function getIconForEventType(type: EmailEvent['type']): React.ReactNode {
         <svg
           fill="none"
           height="14"
-          stroke="var(--theme-elevation-500)"
+          stroke="var(--color-icon-secondary)"
           strokeLinecap="round"
           strokeLinejoin="round"
           strokeWidth="2"
@@ -190,7 +190,7 @@ function getIconForEventType(type: EmailEvent['type']): React.ReactNode {
         <svg
           fill="none"
           height="14"
-          stroke="var(--theme-elevation-500)"
+          stroke="var(--color-icon-secondary)"
           strokeLinecap="round"
           strokeLinejoin="round"
           strokeWidth="2"
@@ -217,7 +217,7 @@ export const EmailActivityField = ({ data }: { data: Record<string, unknown> }) 
       </div>
       {(!activity || activity.length === 0) && (
         <div>
-          <p style={{ color: 'var(--theme-text-secondary-color)', fontSize: '12px' }}>
+          <p style={{ color: 'var(--color-text-secondary)', fontSize: '12px' }}>
             No email events recorded.
           </p>
         </div>
@@ -238,8 +238,8 @@ export const EmailActivityField = ({ data }: { data: Record<string, unknown> }) 
             <div
               style={{
                 alignItems: 'center',
-                border: '1px solid var(--theme-border-color)',
-                borderRadius: 'var(--style-radius-m)',
+                border: '1px solid var(--color-border)',
+                borderRadius: 'var(--radius-medium)',
                 display: 'flex',
                 fontSize: '10px',
                 height: '34px',
@@ -253,7 +253,7 @@ export const EmailActivityField = ({ data }: { data: Record<string, unknown> }) 
             {index < activity.length - 1 && (
               <div
                 style={{
-                  backgroundColor: 'var(--theme-border-color)',
+                  backgroundColor: 'var(--color-border)',
                   height: '40px',
                   width: '1px',
                 }}
@@ -264,7 +264,7 @@ export const EmailActivityField = ({ data }: { data: Record<string, unknown> }) 
             <p style={{ fontSize: '12px', fontWeight: 'bold', textTransform: 'capitalize' }}>
               {event.type.replace('_', ' ')}
             </p>
-            <p style={{ color: 'var(--theme-text-secondary-color)', fontSize: '12px' }}>
+            <p style={{ color: 'var(--color-text-secondary)', fontSize: '12px' }}>
               {new Date(event.timestamp).toLocaleString('en-US', {
                 day: 'numeric',
                 hour: '2-digit',

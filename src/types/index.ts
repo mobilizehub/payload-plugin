@@ -1,4 +1,4 @@
-import type { BasePayload, CollectionConfig, Field, PayloadRequest } from 'payload'
+import type { BasePayload, CollectionConfig, CollectionSlug, Field, PayloadRequest } from 'payload'
 
 export type FieldsOverride = (args: { defaultFields: Field[] }) => Field[]
 
@@ -38,7 +38,6 @@ export interface UnsubscribeTokenInput {
  */
 export type UnsubscribeTokenRecord = {
   emailId?: number | string
-  expiresAt?: string
   id: string
 }
 
@@ -112,7 +111,21 @@ export type EmailAdapter = ({ payload }: { payload: BasePayload }) => {
    */
   render: (args: EmailMessage) => Promise<string> | string
   sendEmail: (args: EmailMessage) => Promise<{ providerId: string } | void>
-  webhookHandler?: (req: PayloadRequest) => Promise<void | WebhookResult>
+  webhookHandler?: (
+    req: PayloadRequest,
+    options: EmailWebhookHandlerOptions,
+  ) => Promise<void | WebhookResult>
+}
+
+/**
+ * Passed to an adapter's `webhookHandler` by the plugin's webhook endpoint.
+ */
+export type EmailWebhookHandlerOptions = {
+  /**
+   * The emails collection's slug, which `emailsOverrides.slug` can change.
+   * Adapters that update email documents should use it instead of `'emails'`.
+   */
+  emailsSlug: CollectionSlug
 }
 
 export type MobilizehubPluginConfig = {
@@ -183,6 +196,13 @@ export type MobilizehubPluginConfig = {
     maxBodyLength?: number
   }
   /**
+   * Set to false to turn off letters: no letters or letter submissions
+   * collections, no submission endpoint, and no link from emails to letter
+   * submissions.
+   * @default true
+   */
+  letters?: boolean
+  /**
    * Overrides for the letters collection
    */
   lettersOverrides?: CollectionOverride
@@ -190,6 +210,12 @@ export type MobilizehubPluginConfig = {
    * Overrides for the letter submissions collection
    */
   letterSubmissionsOverrides?: CollectionOverride
+  /**
+   * Set to false to turn off petitions: no petitions or petition signatures
+   * collections, and no signature endpoint.
+   * @default true
+   */
+  petitions?: boolean
   /**
    * Overrides for the petition signatures collection
    */

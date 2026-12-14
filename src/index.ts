@@ -2,6 +2,7 @@ import type { Config, Endpoint, TaskConfig } from 'payload'
 
 import type { MobilizehubPluginConfig } from './types/index.js'
 
+import { createSendAutoresponseTask } from './actions/hooks/sendAutoresponse.js'
 import { generateBroadcastsCollection } from './collections/broadcasts/generateBroadcastsCollection.js'
 import { generateContactsCollection } from './collections/contacts/generateContactsCollection.js'
 import { generateEmailsCollection } from './collections/emails/generateEmailsCollection.js'
@@ -13,6 +14,11 @@ import { generatePetitionSignaturesCollection } from './collections/petition-sig
 import { generatePetitionsCollection } from './collections/petitions/generatePetitionsCollection.js'
 import { generateTagsCollection } from './collections/tags/generateTagsCollection.js'
 import { generateUnsubscribeTokensCollection } from './collections/unsubscribe-tokens/generateUnsubscribeTokens.js'
+import {
+  broadcastAudienceHandler,
+  broadcastPreviewHandler,
+  cancelBroadcastHandler,
+} from './endpoints/broadcastAdminHandlers.js'
 import { emailWebhookHandler } from './endpoints/emailWebhookHandler.js'
 import { formSubmissionHandler } from './endpoints/formSubmissionHandler.js'
 import { letterSubmissionHandler } from './endpoints/letterSubmissionHandler.js'
@@ -32,18 +38,29 @@ export const mobilizehubPlugin =
       config.collections = []
     }
 
+    const petitionsEnabled = pluginOptions.petitions !== false
+    const lettersEnabled = pluginOptions.letters !== false
+
     config.collections.push(
       generateTagsCollection(pluginOptions),
       generateContactsCollection(pluginOptions),
       generateBroadcastsCollection(pluginOptions),
       generateEmailsCollection(pluginOptions),
-      generateUnsubscribeTokensCollection(),
+      generateUnsubscribeTokensCollection(pluginOptions),
       generateFormSubmissionsCollection(pluginOptions),
       generateFormsCollection(pluginOptions),
-      generatePetitionSignaturesCollection(pluginOptions),
-      generatePetitionsCollection(pluginOptions),
-      generateLetterSubmissionsCollection(pluginOptions),
-      generateLettersCollection(pluginOptions),
+      ...(petitionsEnabled
+        ? [
+            generatePetitionSignaturesCollection(pluginOptions),
+            generatePetitionsCollection(pluginOptions),
+          ]
+        : []),
+      ...(lettersEnabled
+        ? [
+            generateLetterSubmissionsCollection(pluginOptions),
+            generateLettersCollection(pluginOptions),
+          ]
+        : []),
     )
 
     if (pluginOptions.disabled) {
@@ -56,9 +73,24 @@ export const mobilizehubPlugin =
 
     const endpoints: Endpoint[] = [
       {
-        handler: sendBroadcastHandler(),
+        handler: sendBroadcastHandler(pluginOptions),
         method: 'post',
         path: '/send-broadcast',
+      },
+      {
+        handler: cancelBroadcastHandler(pluginOptions),
+        method: 'post',
+        path: '/cancel-broadcast',
+      },
+      {
+        handler: broadcastAudienceHandler(pluginOptions),
+        method: 'post',
+        path: '/broadcast-audience',
+      },
+      {
+        handler: broadcastPreviewHandler(pluginOptions),
+        method: 'post',
+        path: '/broadcast-preview',
       },
       {
         handler: sendTestEmailHandler(pluginOptions),
@@ -66,7 +98,7 @@ export const mobilizehubPlugin =
         path: '/send-test-email',
       },
       {
-        handler: unsubscribeHandler(),
+        handler: unsubscribeHandler(pluginOptions),
         method: 'post',
         path: '/unsubscribe',
       },
@@ -80,17 +112,23 @@ export const mobilizehubPlugin =
         method: 'post',
         path: '/forms.createSubmission',
       },
-      {
+    ]
+
+    if (petitionsEnabled) {
+      endpoints.push({
         handler: petitionSignatureHandler(pluginOptions),
         method: 'post',
         path: '/petitions.createSignature',
-      },
-      {
+      })
+    }
+
+    if (lettersEnabled) {
+      endpoints.push({
         handler: letterSubmissionHandler(pluginOptions),
         method: 'post',
         path: '/letters.createSubmission',
-      },
-    ]
+      })
+    }
 
     config.endpoints = [...config.endpoints, ...endpoints]
 
@@ -103,17 +141,10 @@ export const mobilizehubPlugin =
     const tasks: TaskConfig[] = [
       createSendBroadcastsTask(pluginOptions),
       createSendEmailTask(pluginOptions),
+      createSendAutoresponseTask(pluginOptions),
     ]
 
     config.jobs.tasks = [...(config.jobs.tasks ?? []), ...tasks]
-
-    const incomingOnInit = config.onInit
-
-    config.onInit = async (payload) => {
-      if (incomingOnInit) {
-        await incomingOnInit(payload)
-      }
-    }
 
     return config
   }

@@ -58,11 +58,11 @@
     "build:types": "tsc --outDir dist --rootDir ./src",
     "clean": "rimraf {dist,*.tsbuildinfo,payload.db,payload-test.db}",
     "copyfiles": "copyfiles -u 1 \"src/**/*.{html,css,scss,ttf,woff,woff2,eot,svg,jpg,png,json}\" dist/",
-    "dev": "next dev dev --turbo",
+    "dev": "next dev dev",
     "dev:generate-importmap": "pnpm dev:payload generate:importmap",
     "dev:generate-types": "pnpm dev:payload generate:types",
     "dev:generate": "pnpm dev:generate-importmap && pnpm dev:generate-types",
-    "dev:payload": "cross-env PAYLOAD_CONFIG_PATH=./dev/payload.config.ts payload",
+    "dev:payload": "cross-env PAYLOAD_CONFIG_PATH=./dev/payload.config.ts TSX_TSCONFIG_PATH=./dev/tsconfig.json payload",
     "generate:importmap": "pnpm dev:generate-importmap",
     "generate:types": "pnpm dev:generate-types",
     "generate": "pnpm generate:importmap && pnpm generate:types",
@@ -77,44 +77,44 @@
   "devDependencies": {
     "@changesets/cli": "^2.29.8",
     "@eslint/eslintrc": "^3.2.0",
-    "@payloadcms/db-postgres": "3.70.0",
-    "@payloadcms/db-sqlite": "3.70.0",
+    "@payloadcms/db-postgres": "4.0.0-beta.14",
+    "@payloadcms/db-sqlite": "4.0.0-beta.14",
     "@payloadcms/eslint-config": "3.9.0",
-    "@payloadcms/next": "3.70.0",
-    "@payloadcms/richtext-lexical": "3.70.0",
-    "@payloadcms/ui": "3.70.0",
+    "@payloadcms/next": "4.0.0-beta.14",
+    "@payloadcms/richtext-lexical": "4.0.0-beta.14",
+    "@payloadcms/transformer-sharp": "4.0.0-beta.14",
+    "@payloadcms/ui": "4.0.0-beta.14",
     "@playwright/test": "1.56.1",
     "@swc-node/register": "1.10.9",
     "@swc/cli": "0.6.0",
-    "@types/node": "^22.5.4",
-    "@types/react": "19.2.1",
-    "@types/react-dom": "19.2.1",
+    "@types/node": "^24.0.0",
+    "@types/react": "^19.3.3",
+    "@types/react-dom": "^19.3.0",
     "copyfiles": "2.4.1",
     "cross-env": "^7.0.3",
     "eslint": "^9.23.0",
-    "eslint-config-next": "15.4.7",
+    "eslint-config-next": "16.5.1",
     "graphql": "^16.8.1",
     "husky": "^9.1.7",
-    "next": "15.4.10",
+    "next": "16.5.1",
     "open": "^10.1.0",
-    "payload": "3.70.0",
+    "payload": "4.0.0-beta.14",
     "prettier": "^3.4.2",
-    "qs-esm": "7.0.2",
-    "react": "19.2.1",
-    "react-dom": "19.2.1",
+    "qs-esm": "8.0.1",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
     "rimraf": "3.0.2",
-    "sharp": "0.34.2",
     "sort-package-json": "^2.10.0",
-    "typescript": "5.7.3",
+    "typescript": "6.0.3",
     "vite-tsconfig-paths": "^5.1.4",
     "vitest": "^3.1.2"
   },
   "peerDependencies": {
-    "payload": "^3.70.0"
-  },
-  "engines": {
-    "node": "^18.20.2 || >=20.9.0",
-    "pnpm": "^9 || ^10"
+    "@payloadcms/richtext-lexical": "^4.0.0-beta.14",
+    "@payloadcms/ui": "^4.0.0-beta.14",
+    "payload": "^4.0.0-beta.14",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1"
   },
   "publishConfig": {
     "exports": {
@@ -167,11 +167,26 @@
       "sharp",
       "esbuild",
       "unrs-resolver"
-    ]
+    ],
+    "overrides": {
+      "typescript": "6.0.3",
+      "typescript-eslint": "8.75.0",
+      "@typescript-eslint/eslint-plugin": "8.75.0",
+      "@typescript-eslint/parser": "8.75.0",
+      "@typescript-eslint/utils": "8.75.0",
+      "@typescript-eslint/type-utils": "8.75.0",
+      "@typescript-eslint/typescript-estree": "8.75.0",
+      "@typescript-eslint/scope-manager": "8.75.0",
+      "@typescript-eslint/types": "8.75.0",
+      "@typescript-eslint/visitor-keys": "8.75.0",
+      "@typescript-eslint/project-service": "8.75.0",
+      "@typescript-eslint/tsconfig-utils": "8.75.0"
+    }
   },
   "registry": "https://registry.npmjs.org/",
   "dependencies": {
     "i18n-iso-countries": "^7.14.0",
     "zod": "^4.2.1"
-  }
+  },
+  "packageManager": "pnpm@10.25.0"
 }

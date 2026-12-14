@@ -4,11 +4,14 @@ import z from 'zod'
 
 import type { MobilizehubPluginConfig } from '../types/index.js'
 
+import { buildAudienceWhere, startSending } from '../utils/broadcasts.js'
+import { getCollectionSlugs } from '../utils/collection-slugs.js'
+
 /**
  * Schema for validating broadcast documents before processing.
  */
 const BroadcastSchema = z.object({
-  id: z.number(),
+  id: z.union([z.number(), z.string()]),
   content: z.any().refine((val) => val !== undefined && val !== null, {
     message: 'Broadcast content is missing',
   }),
@@ -16,7 +19,8 @@ const BroadcastSchema = z.object({
   fromName: z.string().min(1, { message: 'From name is required' }),
   meta: z.object({
     contactsCount: z.number().min(0),
-    lastProcessedContactId: z.number().min(0).default(0),
+    // The last contact queued, or null before the first batch.
+    lastProcessedContactId: z.union([z.number(), z.string()]).nullish(),
     processedCount: z.number().min(0),
   }),
   subject: z.string().min(1, { message: 'Subject is required' }),
@@ -48,42 +52,38 @@ function safeParseBroadcast(broadcast: unknown) {
 }
 
 /**
- * Builds the where clause for fetching the next batch of contacts.
- * Uses cursor-based pagination (id > lastProcessedContactId) for consistent
- * ordering and efficient queries at scale.
+ * Builds the where clause for fetching the next batch of contacts: the
+ * broadcast's audience, after the cursor. Cursor-based pagination
+ * (id > lastProcessedContactId) keeps ordering consistent at scale.
  */
 function buildContactsWhereClause(
   broadcast: ParsedBroadcast,
   rawBroadcast: Record<string, unknown>,
+  contactIDType: 'number' | 'text',
 ): Where {
-  const conditions: Where[] = [
-    { emailOptIn: { equals: true } },
-    { id: { greater_than: broadcast.meta.lastProcessedContactId } },
-  ]
+  const audience = buildAudienceWhere({ tags: rawBroadcast.tags, to: broadcast.to })
 
-  // Tags may be populated objects or raw IDs depending on query depth
-  if (broadcast.to === 'tags' && Array.isArray(rawBroadcast.tags) && rawBroadcast.tags.length > 0) {
-    const tagIds = rawBroadcast.tags.map((t: { id: number | string } | number | string) =>
-      typeof t === 'object' ? t.id : t,
-    )
-    conditions.push({ tags: { in: tagIds } })
+  // The cursor is stored as text; numeric IDs must be compared as numbers.
+  const cursor = broadcast.meta.lastProcessedContactId
+
+  if (cursor === null || cursor === undefined || cursor === '') {
+    return audience
   }
 
-  return { and: conditions }
-}
-
-/**
- * Extracts a numeric ID from a contact, handling string IDs from some database adapters.
- */
-function getLastContactId(contact: { id: number | string }): number {
-  return typeof contact.id === 'number' ? contact.id : parseInt(contact.id, 10)
+  return {
+    and: [
+      audience,
+      { id: { greater_than: contactIDType === 'number' ? Number(cursor) : String(cursor) } },
+    ],
+  }
 }
 
 /**
  * Creates the send-broadcasts scheduled task.
  *
- * Processes broadcasts by polling for documents with status 'sending' and
- * queuing batches of send-email jobs. Each invocation processes one broadcast
+ * Starts scheduled broadcasts that are due, then processes broadcasts by
+ * polling for documents with status 'sending' and queuing batches of
+ * send-email jobs. Each invocation processes one broadcast
  * and one batch of contacts, allowing the task to be distributed across
  * multiple schedule intervals.
  */
@@ -92,6 +92,7 @@ export const createSendBroadcastsTask = (pluginConfig: MobilizehubPluginConfig):
   const TASK_SCHEDULE = pluginConfig.broadcastConfig?.taskSchedule || '*/5 * * * *'
   const BROADCAST_QUEUE_NAME = pluginConfig.broadcastConfig?.broadcastQueueName || 'send-broadcasts'
   const EMAIL_QUEUE_NAME = pluginConfig.broadcastConfig?.emailQueueName || 'send-emails'
+  const collections = getCollectionSlugs(pluginConfig)
 
   return {
     slug: 'send-broadcasts',
@@ -99,9 +100,31 @@ export const createSendBroadcastsTask = (pluginConfig: MobilizehubPluginConfig):
       const { payload } = req
       const logger = payload.logger
 
+      const { docs: due } = await payload.find({
+        collection: collections.broadcasts,
+        depth: 0,
+        limit: 100,
+        overrideAccess: true,
+        pagination: false,
+        req,
+        where: {
+          and: [
+            { status: { equals: 'scheduled' } },
+            { scheduledAt: { less_than_equal: new Date().toISOString() } },
+          ],
+        },
+      })
+
+      for (const scheduled of due) {
+        const contactsCount = await startSending(req, collections, scheduled)
+        logger.info(`Scheduled broadcast ${scheduled.id} started sending to ${contactsCount} contacts`)
+      }
+
       const { docs } = await payload.find({
-        collection: 'broadcasts',
+        collection: collections.broadcasts,
         limit: 1,
+        overrideAccess: true,
+        req,
         sort: 'id',
         where: { status: { equals: 'sending' } },
       })
@@ -119,21 +142,24 @@ export const createSendBroadcastsTask = (pluginConfig: MobilizehubPluginConfig):
         logger.error({ errors: parsed.errors }, `Broadcast ${rawBroadcast.id} validation failed`)
         await payload.update({
           id: rawBroadcast.id,
-          collection: 'broadcasts',
+          collection: collections.broadcasts,
           data: { status: 'failed' },
+          overrideAccess: true,
+          req,
         })
         return { output: { success: false } }
       }
 
       const broadcast = parsed.data
-      const whereClause = buildContactsWhereClause(
-        broadcast,
-        rawBroadcast as Record<string, unknown>,
-      )
+      const contactIDType =
+        payload.collections[collections.contacts]?.customIDType ?? payload.db.defaultIDType
+      const whereClause = buildContactsWhereClause(broadcast, rawBroadcast, contactIDType)
 
       const { docs: contacts } = await payload.find({
-        collection: 'contacts',
+        collection: collections.contacts,
         limit: BATCH_SIZE,
+        overrideAccess: true,
+        req,
         sort: 'id',
         where: whereClause,
       })
@@ -145,8 +171,10 @@ export const createSendBroadcastsTask = (pluginConfig: MobilizehubPluginConfig):
         )
         await payload.update({
           id: broadcast.id,
-          collection: 'broadcasts',
-          data: { status: 'sent' },
+          collection: collections.broadcasts,
+          data: { sentAt: new Date().toISOString(), status: 'sent' },
+          overrideAccess: true,
+          req,
         })
         return { output: { success: true } }
       }
@@ -155,7 +183,9 @@ export const createSendBroadcastsTask = (pluginConfig: MobilizehubPluginConfig):
         contacts.map((contact) =>
           payload.jobs.queue({
             input: { broadcastId: broadcast.id, contactId: contact.id },
+            overrideAccess: true,
             queue: EMAIL_QUEUE_NAME,
+            req,
             task: 'send-email',
           }),
         ),
@@ -163,13 +193,15 @@ export const createSendBroadcastsTask = (pluginConfig: MobilizehubPluginConfig):
 
       await payload.update({
         id: broadcast.id,
-        collection: 'broadcasts',
+        collection: collections.broadcasts,
         data: {
           meta: {
-            lastProcessedContactId: getLastContactId(contacts[contacts.length - 1]),
+            lastProcessedContactId: String(contacts[contacts.length - 1].id),
             processedCount: broadcast.meta.processedCount + contacts.length,
           },
         },
+        overrideAccess: true,
+        req,
       })
 
       logger.info(

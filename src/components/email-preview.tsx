@@ -23,9 +23,9 @@ export const EmailPreviewField: React.FC = () => {
           <input id="email-preview" type="hidden" />
           <div
             style={{
-              backgroundColor: 'var(--theme-input-bg)',
-              border: '1px solid var(--theme-elevation-150)',
-              borderRadius: 'var(--style-radius-s)',
+              backgroundColor: 'var(--color-bg)',
+              border: '1px solid var(--color-border)',
+              borderRadius: 'var(--radius-small)',
               display: 'block',
               minHeight: '400px',
               width: '100%',
@@ -55,9 +55,9 @@ export const EmailPreviewField: React.FC = () => {
           sandbox="allow-same-origin"
           srcDoc={value}
           style={{
-            backgroundColor: 'var(--theme-input-bg)',
-            border: '1px solid var(--theme-elevation-150)',
-            borderRadius: 'var(--style-radius-s)',
+            backgroundColor: 'var(--color-bg)',
+            border: '1px solid var(--color-border)',
+            borderRadius: 'var(--radius-small)',
             display: 'block',
             height: '100vh',
             width: '100%',

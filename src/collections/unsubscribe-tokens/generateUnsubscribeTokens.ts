@@ -1,6 +1,8 @@
 import type { CollectionConfig, Field } from 'payload'
 
-export const generateUnsubscribeTokensCollection = () => {
+import { type CollectionSlugOverrides, getCollectionSlugs } from '../../utils/collection-slugs.js'
+
+export const generateUnsubscribeTokensCollection = (pluginConfig: CollectionSlugOverrides) => {
   const defaultFields: Field[] = [
     {
       name: 'id',
@@ -11,16 +13,15 @@ export const generateUnsubscribeTokensCollection = () => {
     {
       name: 'emailId',
       type: 'relationship',
-      relationTo: 'emails',
-    },
-    {
-      name: 'expiresAt',
-      type: 'date',
+      relationTo: getCollectionSlugs(pluginConfig).emails,
     },
   ]
 
   const config: CollectionConfig = {
-    slug: 'emailUnsubscribeTokens',
+    // Only the plugin writes these, so there's no user to record.
+    authorship: false,
+    // Payload 4 keeps version history by default; these records don't need it.
+    slug: getCollectionSlugs(pluginConfig).emailUnsubscribeTokens,
     access: {
       create: () => false,
       delete: () => false,
@@ -31,19 +32,7 @@ export const generateUnsubscribeTokensCollection = () => {
       hidden: true,
     },
     fields: defaultFields,
-    hooks: {
-      beforeChange: [
-        ({ data, operation }) => {
-          if (operation === 'create') {
-            if (!data.expiresAt) {
-              const expiresAt = new Date(Date.now() + 30 * 24 * 60 * 60 * 1000)
-              data.expiresAt = expiresAt.toISOString()
-            }
-          }
-          return data
-        },
-      ],
-    },
+    versions: false,
   }
 
   return config

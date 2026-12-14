@@ -12,12 +12,13 @@ A comprehensive email advocacy and contact management plugin for [Payload CMS](h
 - Contact database with tag-based segmentation and opt-in management
 - Email broadcast campaigns with draft-to-sent workflow and audience targeting
 - Forms and form submissions for collecting and managing user responses
+- Petitions with signature goals
 - Letter campaigns that email a contact's letter to a named target, with an editable body
 - Background task processing for scalable email delivery
 - Webhook integration for delivery status tracking (delivered, bounced, opened, clicked)
 - Secure unsubscribe tokens with HMAC-SHA256 signing
 - Pluggable email adapter system with built-in Resend support
-- `createContentCollection` helper for defining your own content collections with a consistent status/settings/content structure
+- `createContentCollection` helper for defining your own content collections with the same layout as the plugin's: `name` at the top, `status`, `slug` and `publishedAt` in the sidebar, then a Content tab
 
 ## Installation
 
@@ -28,6 +29,60 @@ yarn add @mobilizehub/payload-plugin
 # or
 pnpm add @mobilizehub/payload-plugin
 ```
+
+## Background jobs
+
+The plugin sends email from Payload jobs, so your config must run its two queues:
+
+| Queue             | Runs                                                                                                  |
+| ----------------- | ----------------------------------------------------------------------------------------------------- |
+| `send-broadcasts` | Starts due scheduled broadcasts, and splits a sending broadcast into one `send-email` job per contact |
+| `send-emails`     | Sends each broadcast email, and each form, petition or letter autoresponse                            |
+
+```ts
+export default buildConfig({
+  jobs: {
+    autoRun: [
+      { cron: '* * * * *', queue: 'send-broadcasts' },
+      { cron: '* * * * *', queue: 'send-emails' },
+    ],
+  },
+})
+```
+
+`broadcastConfig.broadcastQueueName` and `broadcastConfig.emailQueueName` rename the queues. On
+serverless hosts, where `autoRun` can't run, call Payload's jobs endpoint from a scheduler instead.
+
+Letters to targets are still sent while the request runs, not from a job.
+
+## Sending broadcasts
+
+From a draft broadcast, **Send** shows how many opted-in contacts it will reach, and sends it now or
+schedules it. A scheduled broadcast starts on the first `send-broadcasts` run after its time, so
+schedules are as precise as that queue's cron. **Unschedule** returns it to draft, and **Cancel
+sending** stops a sending broadcast; emails already sent stay sent. **Test** sends one copy to an
+address, and the **Preview** tab renders it with your email template as you edit.
+
+## Turning off petitions and letters
+
+Forms are always on. Petitions and letters can each be turned off:
+
+```ts
+mobilizehubPlugin({
+  petitions: false,
+  letters: false,
+})
+```
+
+This leaves out their collections, submission collections and endpoints. With letters off, the
+emails collection has no `letterSubmission` field.
+
+## Confirmation redirects
+
+After a contact submits a form, signs a petition or sends a letter, they see either the action's
+confirmation message or a redirect. A redirect is a URL: a path on your site, such as `/thank-you`,
+or a full `http://` or `https://` URL. The endpoint returns it unchanged as
+`confirmation.redirect`.
 
 ## Overriding the emails collection
 
@@ -73,12 +128,15 @@ render: ({ html, previewText }) =>
 git clone https://github.com/mobilizehub/payload-plugin.git
 cd payload-plugin
 
+# Use the pinned Node version (24.22.3)
+nvm use
+
 # Install dependencies
 pnpm install
 
 # Create environment file
 cp dev/.env.example dev/.env
-# Edit dev/.env with your configuration
+# Edit dev/.env: set PAYLOAD_SECRET, DEFAULT_FROM_ADDRESS and DEFAULT_FROM_NAME
 
 # Start development server
 pnpm dev
@@ -106,9 +164,54 @@ pnpm build
 
 ## Requirements
 
-- Node.js: `^18.20.2 || >=20.9.0`
-- Payload CMS: `^3.68.5`
-- pnpm: `^9 || ^10`
+The plugin targets **Payload 4**. For Payload 3, use the last 0.14.x release.
+
+Like Payload's own plugins, the plugin declares the packages it shares with your app as peer
+dependencies, so your app provides one copy of each:
+
+| Peer dependency                | Version          | Notes                                                                                   |
+| ------------------------------ | ---------------- | --------------------------------------------------------------------------------------- |
+| `payload`                      | `^4.0.0-beta.14` |                                                                                         |
+| `@payloadcms/richtext-lexical` | `^4.0.0-beta.14` | Broadcast and autoresponse content is Lexical rich text, converted to HTML for sending. |
+| `@payloadcms/ui`               | `^4.0.0-beta.14` | Used by the plugin's admin components. Installed with `@payloadcms/next`.               |
+| `react`, `react-dom`           | `^19.3.1`        |                                                                                         |
+
+Payload 4 sets the rest: Node `^24.22.3 || >=26.13.1`, `next` `>=16.4.5 <17`, and TypeScript 6.0.3
+or later if you use TypeScript.
+
+Install the Payload packages at matching versions, since every `@payloadcms/*` package pins its
+`payload` version exactly:
+
+```bash
+pnpm add payload@4.0.0-beta.14 @payloadcms/next@4.0.0-beta.14 @payloadcms/richtext-lexical@4.0.0-beta.14 @payloadcms/ui@4.0.0-beta.14
+```
+
+The plugin's own runtime dependencies, `zod` and `i18n-iso-countries`, install with it.
+
+### Upgrading from Payload 3
+
+Follow Payload's "3.0 to 4.0" migration guide in its documentation. On an existing SQL database, run
+its predefined array and block row-ID migration before the ordinary schema migration. The plugin's collections use blocks (contact fields) and arrays (email activity), so this
+applies to every site that uses the plugin.
+
+This release also makes breaking changes to the plugin's own collections:
+
+- **Redirects are URL-only.** Forms, petitions and letters no longer have the `type` (internal link
+  or custom URL) and `reference` fields. Before upgrading, re-enter any redirect that points at a
+  document as a URL in the `url` field, because the migration drops those columns.
+- **`createContentCollection` has a new layout.** `name` is a top-level field, and `status`, `slug`
+  and `publishedAt` are in the sidebar; there's no Settings tab. New options: `sidebarFields`,
+  `tabs` (shown after Content), `labels` and `hierarchy` (off by default). The database schema
+  doesn't change, because tabs don't affect it.
+
+### Development
+
+Working on the plugin itself needs:
+
+- Node.js 24.22.3, pinned in `.nvmrc`. Run `nvm use` in the repo.
+- pnpm `^9 || ^10`.
+- A `dev/.env` (see [Setup](#setup)). `PAYLOAD_SECRET` signs unsubscribe tokens, and the dev seed
+  needs `DEFAULT_FROM_ADDRESS` and `DEFAULT_FROM_NAME` to create its sample broadcast.
 
 ## Contributing
 

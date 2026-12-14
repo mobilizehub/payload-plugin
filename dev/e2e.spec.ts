@@ -2,8 +2,7 @@ import { expect, test } from '@playwright/test'
 
 import { devUser } from './helpers/credentials.js'
 
-// this is an example Playwright e2e test
-test('should render admin panel logo', async ({ page }) => {
+test('logs in and shows the plugin collections in the admin nav', async ({ page }) => {
   await page.goto('/admin')
 
   // login
@@ -11,7 +10,9 @@ test('should render admin panel logo', async ({ page }) => {
   await page.fill('#field-password', devUser.password)
   await page.click('.form-submit button')
 
-  // should show dashboard
+  // should show dashboard, with the plugin's collections registered in the nav
   await expect(page).toHaveTitle(/Dashboard/)
-  await expect(page.locator('.graphic-icon')).toBeVisible()
+  await expect(
+    page.getByRole('navigation').getByRole('link', { name: 'Contacts', exact: true }),
+  ).toBeVisible()
 })

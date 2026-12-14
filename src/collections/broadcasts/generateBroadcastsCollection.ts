@@ -3,6 +3,7 @@ import type { CollectionConfig, Field } from 'payload'
 import type { MobilizehubPluginConfig } from '../../types/index.js'
 
 import { authenticated } from '../../access/authenticated.js'
+import { getCollectionSlugs } from '../../utils/collection-slugs.js'
 
 export const generateBroadcastsCollection = (broadcastsConfig: MobilizehubPluginConfig) => {
   const defaultFields: Field[] = [
@@ -15,23 +16,35 @@ export const generateBroadcastsCollection = (broadcastsConfig: MobilizehubPlugin
       },
       defaultValue: 'draft',
       options: [
-        {
-          label: 'Draft',
-          value: 'draft',
-        },
-        {
-          label: 'Sending',
-          value: 'sending',
-        },
-        {
-          label: "Failed",
-          value: 'failed',
-        },
-        {
-          label: 'Sent',
-          value: 'sent',
-        },
+        { label: 'Draft', value: 'draft' },
+        { label: 'Scheduled', value: 'scheduled' },
+        { label: 'Sending', value: 'sending' },
+        { label: 'Sent', value: 'sent' },
+        { label: 'Cancelled', value: 'cancelled' },
+        { label: 'Failed', value: 'failed' },
       ],
+    },
+    {
+      name: 'scheduledAt',
+      type: 'date',
+      admin: {
+        condition: (data) => Boolean(data?.scheduledAt),
+        date: { pickerAppearance: 'dayAndTime' },
+        description: 'When the broadcast will start sending.',
+        position: 'sidebar',
+        readOnly: true,
+      },
+    },
+    {
+      name: 'sentAt',
+      type: 'date',
+      admin: {
+        condition: (data) => Boolean(data?.sentAt),
+        date: { pickerAppearance: 'dayAndTime' },
+        description: 'When every email had been queued.',
+        position: 'sidebar',
+        readOnly: true,
+      },
     },
     {
       type: 'tabs',
@@ -95,7 +108,7 @@ export const generateBroadcastsCollection = (broadcastsConfig: MobilizehubPlugin
               },
               hasMany: true,
               minRows: 1,
-              relationTo: 'tags',
+              relationTo: getCollectionSlugs(broadcastsConfig).tags,
             },
             {
               name: 'replyTo',
@@ -128,8 +141,23 @@ export const generateBroadcastsCollection = (broadcastsConfig: MobilizehubPlugin
           label: 'Content',
         },
         {
+          fields: [
+            {
+              name: 'preview',
+              type: 'ui',
+              admin: {
+                components: {
+                  Field: '@mobilizehub/payload-plugin/client#BroadcastPreview',
+                },
+              },
+            },
+          ],
+          label: 'Preview',
+        },
+        {
           admin: {
-            condition: (_, siblingData) => siblingData?.status !== 'draft',
+            condition: (_, siblingData) =>
+              !['draft', 'scheduled'].includes(siblingData?.status as string),
           },
           fields: [
             {
@@ -137,17 +165,20 @@ export const generateBroadcastsCollection = (broadcastsConfig: MobilizehubPlugin
               type: 'ui',
               admin: {
                 components: {
-                  Field: '@mobilizehub/payload-plugin/rsc#MetricsCards',
+                  Field: {
+                    path: '@mobilizehub/payload-plugin/rsc#MetricsCards',
+                    serverProps: {
+                      broadcastsSlug: getCollectionSlugs(broadcastsConfig).broadcasts,
+                      emailsSlug: getCollectionSlugs(broadcastsConfig).emails,
+                    },
+                  },
                 },
               },
             },
             {
               name: 'emails',
               type: 'join',
-              admin: {
-                condition: (_, siblingData) => siblingData?.status !== 'draft',
-              },
-              collection: 'emails',
+              collection: getCollectionSlugs(broadcastsConfig).emails,
               on: 'broadcast',
             },
           ],
@@ -173,27 +204,27 @@ export const generateBroadcastsCollection = (broadcastsConfig: MobilizehubPlugin
           defaultValue: 0,
         },
         {
+          // text, so it holds a numeric or UUID contact ID
           name: 'lastProcessedContactId',
-          type: 'number',
+          type: 'text',
           admin: {
             description: 'Used for cursor-based pagination during batch processing',
           },
-          defaultValue: 0,
         },
       ],
     },
   ]
 
   const config: CollectionConfig = {
+    // Payload 4 keeps version history by default; these records don't need it.
+    versions: false,
     ...(broadcastsConfig.broadcastsOverrides || {}),
-    slug: broadcastsConfig.broadcastsOverrides?.slug || 'broadcasts',
+    slug: getCollectionSlugs(broadcastsConfig).broadcasts,
     access: {
       read: authenticated,
-      update: () => {
-        return {
-          status: { equals: 'draft' },
-        }
-      },
+      // Only drafts are editable, and only by a logged-in user. Returning the
+      // constraint unconditionally would let anyone PATCH a draft.
+      update: ({ req }) => (req.user ? { status: { equals: 'draft' } } : false),
       ...(broadcastsConfig.broadcastsOverrides?.access || {}),
     },
     admin: {
@@ -212,10 +243,12 @@ export const generateBroadcastsCollection = (broadcastsConfig: MobilizehubPlugin
               },
               path: '@mobilizehub/payload-plugin/client#SendTestBroadcastDrawer',
             },
+            '@mobilizehub/payload-plugin/client#CancelBroadcastButton',
           ],
         },
       },
-      hidden: broadcastsConfig.broadcastsOverrides?.admin?.hidden || false,
+      defaultColumns: ['name', 'subject', 'status', 'scheduledAt', 'sentAt'],
+      hidden: broadcastsConfig.broadcastsOverrides?.admin?.hidden ?? false,
       useAsTitle: broadcastsConfig.broadcastsOverrides?.admin?.useAsTitle || 'name',
       ...(broadcastsConfig.broadcastsOverrides?.admin || {}),
     },
@@ -227,11 +260,13 @@ export const generateBroadcastsCollection = (broadcastsConfig: MobilizehubPlugin
       beforeChange: [
         ...(broadcastsConfig.broadcastsOverrides?.hooks?.beforeChange || []),
         ({ data, operation }) => {
-          // When duplicating, check if this is a creation of a published doc
-          if (operation === 'create' && data.status !== 'draft') {
-            // Force status to draft for all newly created documents
+          // A new broadcast, including a duplicate, starts as a fresh draft.
+          if (operation === 'create') {
             return {
               ...data,
+              meta: { contactsCount: 0, lastProcessedContactId: null, processedCount: 0 },
+              scheduledAt: null,
+              sentAt: null,
               status: 'draft',
             }
           }
