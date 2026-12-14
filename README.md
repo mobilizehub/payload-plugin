@@ -158,15 +158,18 @@ pnpm build
 
 The plugin targets **Payload 4**. For Payload 3, use the last 0.14.x release.
 
-| Dependency                     | Version                   | Notes                                                                                   |
-| ------------------------------ | ------------------------- | --------------------------------------------------------------------------------------- |
-| `payload`                      | `^4.0.0-beta.14`          | Peer dependency.                                                                        |
-| Node.js                        | `^24.22.3 \|\| >=26.13.1` | Payload 4's minimum.                                                                    |
-| `@payloadcms/richtext-lexical` | Same version as `payload` | Broadcast and autoresponse content is Lexical rich text, converted to HTML for sending. |
-| `@payloadcms/ui`               | Same version as `payload` | Used by the plugin's admin components. Installed with `@payloadcms/next`.               |
-| `next`                         | `>=16.4.5 <17`            | Required by Payload 4's admin.                                                          |
-| `react`, `react-dom`           | `^19.3.1`                 | Required by Payload 4.                                                                  |
-| `typescript`                   | `>=6.0.3`                 | If you use TypeScript. Payload 4's generated types need 6.0.3 or later.                 |
+Like Payload's own plugins, the plugin declares the packages it shares with your app as peer
+dependencies, so your app provides one copy of each:
+
+| Peer dependency                | Version          | Notes                                                                                   |
+| ------------------------------ | ---------------- | --------------------------------------------------------------------------------------- |
+| `payload`                      | `^4.0.0-beta.14` |                                                                                         |
+| `@payloadcms/richtext-lexical` | `^4.0.0-beta.14` | Broadcast and autoresponse content is Lexical rich text, converted to HTML for sending. |
+| `@payloadcms/ui`               | `^4.0.0-beta.14` | Used by the plugin's admin components. Installed with `@payloadcms/next`.               |
+| `react`, `react-dom`           | `^19.3.1`        |                                                                                         |
+
+Payload 4 sets the rest: Node `^24.22.3 || >=26.13.1`, `next` `>=16.4.5 <17`, and TypeScript 6.0.3
+or later if you use TypeScript.
 
 Install the Payload packages at matching versions, since every `@payloadcms/*` package pins its
 `payload` version exactly:

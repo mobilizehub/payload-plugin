@@ -16,6 +16,7 @@ Support Payload 4, with breaking changes. Stay on 0.14.x for Payload 3.
 ### Breaking changes
 
 - **Payload 4 and Node 24 are required.** Payload 3 is no longer supported.
+- **New peer dependencies:** `@payloadcms/richtext-lexical`, `@payloadcms/ui`, `react` and `react-dom`, which the plugin already used at runtime. Like Payload's own plugins, it no longer declares `engines`; Payload sets the Node version.
 - **Redirects are URL-only.** Forms, petitions and letters lose the `type` (internal link or custom URL) and `reference` fields. A redirect is the `url` field, which must be a site path, such as `/thank-you`, or an `http(s)` URL.
 - **Autoresponses are sent by a job.** A `send-autoresponse` job on the emails queue sends them, not the request, and retries failed sends.
 - **`webhookHandler` takes a required second argument,** `{ emailsSlug }`, with the emails collection's slug. Adapters that update email documents must use it instead of `'emails'`.
