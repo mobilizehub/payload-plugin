@@ -1,6 +1,10 @@
 {
   "name": "@mobilizehub/payload-plugin",
   "version": "0.15.0",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/mobilizehub/payload-plugin.git"
+  },
   "description": "Edvocacy plugin for Payload",
   "license": "MIT",
   "private": false,
