@@ -2,7 +2,7 @@ import type { CollectionConfig, Field } from 'payload'
 
 import { type CollectionSlugOverrides, getCollectionSlugs } from '../../utils/collection-slugs.js'
 
-export const generateUnsubscribeTokensCollection = (pluginConfig: CollectionSlugOverrides = {}) => {
+export const generateUnsubscribeTokensCollection = (pluginConfig: CollectionSlugOverrides) => {
   const defaultFields: Field[] = [
     {
       name: 'id',

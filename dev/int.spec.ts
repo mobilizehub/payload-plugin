@@ -362,7 +362,7 @@ describe('Plugin integration tests', () => {
         overrideAccess: true,
       })
 
-      const handler = unsubscribeHandler()
+      const handler = unsubscribeHandler({})
       const response = await handler({
         json: () => Promise.resolve({ token: generateUnsubscribeToken({ tokenId }) }),
         payload,
@@ -415,7 +415,7 @@ describe('Plugin integration tests', () => {
       const token = generateUnsubscribeToken({ tokenId })
       Date.now = realNow
 
-      const response = await unsubscribeHandler()(
+      const response = await unsubscribeHandler({})(
         await createPayloadRequest({
           payload,
           req: { json: () => Promise.resolve({ token }) },

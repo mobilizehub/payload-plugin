@@ -42,7 +42,7 @@ export type CollectionSlugs = {
  * should take its slug from here, so renaming a collection can't leave a
  * hardcoded default behind.
  */
-export function getCollectionSlugs(config: CollectionSlugOverrides = {}): CollectionSlugs {
+export function getCollectionSlugs(config: CollectionSlugOverrides): CollectionSlugs {
   return {
     broadcasts: config.broadcastsOverrides?.slug || 'broadcasts',
     contacts: config.contactsOverrides?.slug || 'contacts',

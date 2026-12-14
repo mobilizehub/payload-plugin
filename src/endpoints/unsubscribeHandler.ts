@@ -173,7 +173,7 @@ async function recordUnsubscribe(
  * old email's link still works. Handles already-unsubscribed contacts
  * gracefully.
  */
-export const unsubscribeHandler = (pluginConfig: CollectionSlugOverrides = {}): PayloadHandler => {
+export const unsubscribeHandler = (pluginConfig: CollectionSlugOverrides): PayloadHandler => {
   const slugs = getCollectionSlugs(pluginConfig)
 
   return async (req) => {

@@ -126,13 +126,5 @@ export const mobilizehubPlugin =
 
     config.jobs.tasks = [...(config.jobs.tasks ?? []), ...tasks]
 
-    const incomingOnInit = config.onInit
-
-    config.onInit = async (payload) => {
-      if (incomingOnInit) {
-        await incomingOnInit(payload)
-      }
-    }
-
     return config
   }

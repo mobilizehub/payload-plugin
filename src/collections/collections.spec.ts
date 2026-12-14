@@ -42,7 +42,7 @@ const renamed = {
   tagsOverrides: { slug: 'mh-tags' },
 } as unknown as MobilizehubPluginConfig
 
-const defaultSlugs = Object.values(getCollectionSlugs()).filter(
+const defaultSlugs = Object.values(getCollectionSlugs({})).filter(
   (slug) => slug !== 'emailUnsubscribeTokens',
 )
 

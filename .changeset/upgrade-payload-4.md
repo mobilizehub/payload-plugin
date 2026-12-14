@@ -34,6 +34,7 @@ Forms, petitions and letters now share one implementation, so each fix above app
 - `beforeChange` and `afterChange` hooks in `petitionSignaturesOverrides` and `letterSubmissionsOverrides` no longer replace the plugin's hooks. Replacing them stopped contacts being created and tagged, autoresponses being sent and letters being delivered.
 - Autoresponses now use their reply-to address. It was passed to the template but never to the email adapter.
 - The public submission endpoints no longer include internal error messages in 500 responses. The details are still logged.
+- The send test email drawer now shows why a send failed. It read a `message` field the endpoint never returns.
 
 Unsubscribing and autoresponses:
 

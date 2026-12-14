@@ -146,15 +146,15 @@ export const generateContactsCollection = (
   ]
 
   const config: CollectionConfig = {
-    ...(contactsConfig?.contactsOverrides || {}),
+    ...(contactsConfig.contactsOverrides || {}),
     slug: getCollectionSlugs(contactsConfig).contacts,
     access: {
       read: authenticated,
-      ...(contactsConfig?.contactsOverrides?.access || {}),
+      ...(contactsConfig.contactsOverrides?.access || {}),
     },
     admin: {
-      useAsTitle: contactsConfig?.contactsOverrides?.admin?.useAsTitle || 'email',
-      ...(contactsConfig?.contactsOverrides?.admin || {}),
+      useAsTitle: contactsConfig.contactsOverrides?.admin?.useAsTitle || 'email',
+      ...(contactsConfig.contactsOverrides?.admin || {}),
     },
     fields: contactsConfig.contactsOverrides?.fields
       ? contactsConfig.contactsOverrides.fields({ defaultFields })

@@ -61,7 +61,7 @@ export const SendTestBroadcastDrawer: React.FC<TestBroadcastDrawerProps> = ({
         toggleModal(drawerSlug)
       } else {
         toast.error('Failed to send test broadcast')
-        setError(data.message || 'Failed to send test broadcast')
+        setError(data.error?.message || 'Failed to send test broadcast')
       }
     } catch {
       toast.error('Failed to send test broadcast')
