@@ -113,7 +113,7 @@ export type EmailAdapter = ({ payload }: { payload: BasePayload }) => {
   sendEmail: (args: EmailMessage) => Promise<{ providerId: string } | void>
   webhookHandler?: (
     req: PayloadRequest,
-    options?: EmailWebhookHandlerOptions,
+    options: EmailWebhookHandlerOptions,
   ) => Promise<void | WebhookResult>
 }
 

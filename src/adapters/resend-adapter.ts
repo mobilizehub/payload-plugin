@@ -406,8 +406,7 @@ export const resendAdapter = (opts: ResendAdapterOptions): EmailAdapter => {
 
         return await handleWebhookEvent(
           req,
-          // Custom slugs arrive from the plugin's webhook endpoint.
-          options?.emailsSlug ?? 'emails',
+          options.emailsSlug,
           webhookPayload.type,
           emailProviderId,
           logger,

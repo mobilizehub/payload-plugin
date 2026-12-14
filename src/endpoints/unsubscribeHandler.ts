@@ -91,11 +91,9 @@ async function findEmailById(
 }
 
 /**
- * Finds the contact the email was sent to.
- *
- * Uses the email's `contact` relationship, so the right contact opts out even
- * if their address has changed since. Emails without one fall back to the
- * address the email was sent to.
+ * Finds the contact the email was sent to, through the email's `contact`
+ * relationship, so the right contact opts out even if their address has
+ * changed since.
  */
 async function findContactForEmail(
   req: PayloadRequest,
@@ -104,33 +102,20 @@ async function findContactForEmail(
 ): Promise<Contact | null> {
   const contactId = typeof email.contact === 'object' ? email.contact?.id : email.contact
 
-  if (contactId !== undefined && contactId !== null) {
-    const contact = await req.payload.findByID({
-      id: contactId,
-      collection: slugs.contacts,
-      depth: 0,
-      disableErrors: true,
-      overrideAccess: true,
-      req,
-    })
-
-    if (contact) {
-      return contact as unknown as Contact
-    }
+  if (contactId === undefined || contactId === null) {
+    return null
   }
 
-  const result = await req.payload.find({
+  const contact = await req.payload.findByID({
+    id: contactId,
     collection: slugs.contacts,
     depth: 0,
-    limit: 1,
+    disableErrors: true,
     overrideAccess: true,
     req,
-    where: {
-      email: { equals: email.to },
-    },
   })
 
-  return (result.docs[0] as unknown as Contact) || null
+  return (contact as unknown as Contact | null) ?? null
 }
 
 /**

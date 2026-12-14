@@ -344,6 +344,7 @@ describe('Plugin integration tests', () => {
       const email = await payload.create({
         collection: 'emails',
         data: {
+          contact: contact.id,
           from: 'dev@mobilizehub.com',
           html: '<p>body</p>',
           status: 'sent',
@@ -803,7 +804,12 @@ describe('Plugin integration tests', () => {
       })
 
       // Rendered by Payload with `payload` but no user.
-      const card = await MetricsCards({ data: { id: broadcast.id }, payload })
+      const card = await MetricsCards({
+        broadcastsSlug: 'broadcasts',
+        data: { id: broadcast.id },
+        emailsSlug: 'emails',
+        payload,
+      })
 
       expect(card).not.toBeNull()
     })

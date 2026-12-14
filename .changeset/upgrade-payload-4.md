@@ -24,7 +24,7 @@ Security and correctness fixes, which also affected Payload 3:
 - The `slug` field is now generated from `name` when it's left blank. It used to read a nonexistent `title` field, after validation had already rejected the empty slug.
 - When a submission is saved but creating or tagging its contact fails, the log now says which step failed and which collections were involved.
 
-Email adapters' `webhookHandler` now receives a second argument, `{ emailsSlug }`, with the emails collection's slug. It's optional, so existing adapters keep working. Adapters that update email documents should use it instead of `'emails'`.
+**Breaking:** email adapters' `webhookHandler` now receives a required second argument, `{ emailsSlug }`, with the emails collection's slug. Adapters that update email documents must use it instead of `'emails'`.
 
 Forms, petitions and letters now share one implementation, so each fix above applies to all three. Other changes:
 
@@ -38,7 +38,7 @@ Forms, petitions and letters now share one implementation, so each fix above app
 Unsubscribing and autoresponses:
 
 - Unsubscribe links no longer expire. They stopped working 30 days after sending, which anti-spam laws don't allow; the signature still prevents forged links. The unsubscribe tokens collection's `expiresAt` field is removed.
-- Unsubscribing finds the contact through the email's `contact` relationship, so it still works after the contact changes their address. Emails without one fall back to the address the email was sent to.
+- Unsubscribing finds the contact through the email's `contact` relationship instead of the address the email was sent to, so it still works after the contact changes their address.
 - Each opt-out is recorded on the email as `unsubscribed` activity, which sets its status to `unsubscribed`. The broadcast metrics card's Unsubscribed count now reflects this; it was always 0.
 - **Breaking:** form, petition and letter autoresponses are now sent by a `send-autoresponse` job on the `send-emails` queue (or `broadcastConfig.emailQueueName`), not during the request. They're retried if sending fails. Your config must run that queue, as it already must for broadcasts.
 - Broadcasts work with UUID IDs (`idType: 'uuid'`). The send-broadcasts job, the send-email job, the test-email endpoint and the metrics card accept string IDs. **Breaking:** the broadcast's `meta.lastProcessedContactId` field changes from a number to text, and starts empty instead of `0`.

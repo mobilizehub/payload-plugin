@@ -131,10 +131,7 @@ describe('renamed collections', () => {
         return { emailId: 1 }
       }
       if (op === 'findByID') {
-        return { to: 'person@example.com' }
-      }
-      if (op === 'find') {
-        return { docs: [{ id: 7, emailOptIn: true }] }
+        return { id: 7, contact: 7, emailOptIn: true, to: 'person@example.com' }
       }
       return {}
     })

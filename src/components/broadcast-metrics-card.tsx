@@ -5,15 +5,15 @@ function roundToTwo(num: number): number {
 }
 
 export const MetricsCards = async ({
-  broadcastsSlug = 'broadcasts',
+  broadcastsSlug,
   data,
-  emailsSlug = 'emails',
+  emailsSlug,
   payload,
 }: {
   /** Set by the broadcasts collection's field config, so renamed collections are queried. */
-  broadcastsSlug?: CollectionSlug
+  broadcastsSlug: CollectionSlug
   data: { id: number | string }
-  emailsSlug?: CollectionSlug
+  emailsSlug: CollectionSlug
   payload: Payload
 }) => {
   const broadcastId = data.id
