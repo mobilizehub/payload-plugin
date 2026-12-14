@@ -2,6 +2,7 @@ import type { Config, Endpoint, TaskConfig } from 'payload'
 
 import type { MobilizehubPluginConfig } from './types/index.js'
 
+import { createSendAutoresponseTask } from './actions/hooks/sendAutoresponse.js'
 import { generateBroadcastsCollection } from './collections/broadcasts/generateBroadcastsCollection.js'
 import { generateContactsCollection } from './collections/contacts/generateContactsCollection.js'
 import { generateEmailsCollection } from './collections/emails/generateEmailsCollection.js'
@@ -120,6 +121,7 @@ export const mobilizehubPlugin =
     const tasks: TaskConfig[] = [
       createSendBroadcastsTask(pluginOptions),
       createSendEmailTask(pluginOptions),
+      createSendAutoresponseTask(pluginOptions),
     ]
 
     config.jobs.tasks = [...(config.jobs.tasks ?? []), ...tasks]

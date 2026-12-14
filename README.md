@@ -30,6 +30,31 @@ yarn add @mobilizehub/payload-plugin
 pnpm add @mobilizehub/payload-plugin
 ```
 
+## Background jobs
+
+The plugin sends email from Payload jobs, so your config must run its two queues:
+
+| Queue             | Runs                                                                       |
+| ----------------- | -------------------------------------------------------------------------- |
+| `send-broadcasts` | Splits a sending broadcast into one `send-email` job per contact           |
+| `send-emails`     | Sends each broadcast email, and each form, petition or letter autoresponse |
+
+```ts
+export default buildConfig({
+  jobs: {
+    autoRun: [
+      { cron: '* * * * *', queue: 'send-broadcasts' },
+      { cron: '* * * * *', queue: 'send-emails' },
+    ],
+  },
+})
+```
+
+`broadcastConfig.broadcastQueueName` and `broadcastConfig.emailQueueName` rename the queues. On
+serverless hosts, where `autoRun` can't run, call Payload's jobs endpoint from a scheduler instead.
+
+Letters to targets are still sent while the request runs, not from a job.
+
 ## Turning off petitions and letters
 
 Forms are always on. Petitions and letters can each be turned off:

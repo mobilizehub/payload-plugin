@@ -15,6 +15,10 @@ export type ActionDefinition = {
    */
   collectionSlug: CollectionSlug
   /**
+   * Which action this is, independent of any renamed slug.
+   */
+  key: ActionKey
+  /**
    * The noun for the action, used in log and error messages, e.g. 'form'.
    */
   noun: string
@@ -32,6 +36,8 @@ export type ActionDefinition = {
   submissionsSlug: CollectionSlug
 }
 
+export type ActionKey = 'forms' | 'letters' | 'petitions'
+
 export type ActionDefinitions = {
   forms: ActionDefinition
   letters: ActionDefinition
@@ -44,6 +50,7 @@ export const getActionDefinitions = (pluginConfig: MobilizehubPluginConfig): Act
   return {
     forms: {
       collectionSlug: slugs.forms,
+      key: 'forms',
       noun: 'form',
       relationField: 'form',
       submissionNoun: 'form submission',
@@ -51,6 +58,7 @@ export const getActionDefinitions = (pluginConfig: MobilizehubPluginConfig): Act
     },
     letters: {
       collectionSlug: slugs.letters,
+      key: 'letters',
       noun: 'letter',
       relationField: 'letter',
       submissionNoun: 'letter submission',
@@ -58,6 +66,7 @@ export const getActionDefinitions = (pluginConfig: MobilizehubPluginConfig): Act
     },
     petitions: {
       collectionSlug: slugs.petitions,
+      key: 'petitions',
       noun: 'petition',
       relationField: 'petition',
       submissionNoun: 'petition signature',

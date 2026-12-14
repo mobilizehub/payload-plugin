@@ -38,7 +38,6 @@ export interface UnsubscribeTokenInput {
  */
 export type UnsubscribeTokenRecord = {
   emailId?: number | string
-  expiresAt?: string
   id: string
 }
 

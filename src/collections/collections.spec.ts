@@ -146,7 +146,13 @@ describe('renamed collections', () => {
     } as unknown as PayloadRequest)
 
     expect(response.status).toBe(200)
-    expect(calls).toEqual(['emailUnsubscribeTokens', 'mh-emails', 'mh-contacts', 'mh-contacts'])
+    expect(calls).toEqual([
+      'emailUnsubscribeTokens',
+      'mh-emails',
+      'mh-contacts',
+      'mh-contacts',
+      'mh-emails',
+    ])
   })
 
   it('the metrics card queries the slugs it is given', async () => {

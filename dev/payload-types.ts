@@ -276,6 +276,7 @@ export interface Config {
     tasks: {
       'send-broadcasts': TaskSendBroadcasts;
       'send-email': TaskSendEmail;
+      'send-autoresponse': TaskSendAutoresponse;
       inline: {
         input: unknown;
         output: unknown;
@@ -1187,7 +1188,6 @@ export interface Letter {
 export interface EmailUnsubscribeToken {
   id: string;
   emailId?: (number | null) | Email1;
-  expiresAt?: string | null;
   createdBy?: {
     relationTo: 'users';
     value: number | User;
@@ -1393,7 +1393,7 @@ export interface PayloadJob {
     | {
         executedAt: string;
         completedAt: string;
-        taskSlug: 'inline' | 'send-broadcasts' | 'send-email';
+        taskSlug: 'inline' | 'send-broadcasts' | 'send-email' | 'send-autoresponse';
         taskID: string;
         input:
           | {
@@ -1424,13 +1424,13 @@ export interface PayloadJob {
           | boolean
           | null;
         parent?: {
-          taskSlug?: ('inline' | 'send-broadcasts' | 'send-email') | null;
+          taskSlug?: ('inline' | 'send-broadcasts' | 'send-email' | 'send-autoresponse') | null;
           taskID?: string | null;
         };
         id?: string | null;
       }[]
     | null;
-  taskSlug?: ('inline' | 'send-broadcasts' | 'send-email') | null;
+  taskSlug?: ('inline' | 'send-broadcasts' | 'send-email' | 'send-autoresponse') | null;
   queue?: string | null;
   waitUntil?: string | null;
   processingUntil?: string | null;
@@ -1739,7 +1739,6 @@ export interface EmailsSelect<T extends boolean = true> {
 export interface EmailUnsubscribeTokensSelect<T extends boolean = true> {
   id?: T;
   emailId?: T;
-  expiresAt?: T;
   createdBy?: T;
   updatedBy?: T;
   updatedAt?: T;
@@ -2419,11 +2418,48 @@ export interface TaskSendBroadcasts {
  */
 export interface TaskSendEmail {
   input: {
-    contactId: number;
-    broadcastId: number;
+    contactId:
+      | {
+          [k: string]: unknown;
+        }
+      | unknown[]
+      | string
+      | number
+      | boolean
+      | null;
+    broadcastId:
+      | {
+          [k: string]: unknown;
+        }
+      | unknown[]
+      | string
+      | number
+      | boolean
+      | null;
   };
   output: {
     success?: boolean | null;
+  };
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "TaskSend-autoresponse".
+ */
+export interface TaskSendAutoresponse {
+  input: {
+    action: 'forms' | 'petitions' | 'letters';
+    submissionId:
+      | {
+          [k: string]: unknown;
+        }
+      | unknown[]
+      | string
+      | number
+      | boolean
+      | null;
+  };
+  output: {
+    sent?: boolean | null;
   };
 }
 /**

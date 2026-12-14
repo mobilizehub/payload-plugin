@@ -34,11 +34,11 @@ function validateRequestBody(body: unknown) {
   return { data: result.data, success: true as const }
 }
 
-/**
- * Checks if a token has expired by comparing the expiration date to now.
- */
-function isTokenExpired(expiresAt: string): boolean {
-  return new Date(expiresAt) < new Date()
+type UnsubscribeEmail = {
+  activity?: { type?: string }[] | null
+  contact?: { id: number | string } | null | number | string
+  id: number | string
+  to: string
 }
 
 /**
@@ -68,47 +68,69 @@ async function findUnsubscribeRecord(
 }
 
 /**
- * Fetches an email document by ID.
+ * Fetches an email document by ID, with its contact as a raw ID.
  * Returns null if the email doesn't exist.
  */
 async function findEmailById(
   req: PayloadRequest,
   slugs: CollectionSlugs,
   emailId: number | string,
-): Promise<{ to: string } | null> {
+): Promise<null | UnsubscribeEmail> {
   try {
     const email = await req.payload.findByID({
       id: emailId,
       collection: slugs.emails,
+      depth: 0,
       overrideAccess: true,
       req,
     })
-    return email as unknown as { to: string } | null
+    return email as unknown as null | UnsubscribeEmail
   } catch {
     return null
   }
 }
 
 /**
- * Finds a contact by their email address.
- * Returns null if no matching contact exists.
+ * Finds the contact the email was sent to.
+ *
+ * Uses the email's `contact` relationship, so the right contact opts out even
+ * if their address has changed since. Emails without one fall back to the
+ * address the email was sent to.
  */
-async function findContactByEmail(
+async function findContactForEmail(
   req: PayloadRequest,
   slugs: CollectionSlugs,
-  emailAddress: string,
+  email: UnsubscribeEmail,
 ): Promise<Contact | null> {
+  const contactId = typeof email.contact === 'object' ? email.contact?.id : email.contact
+
+  if (contactId !== undefined && contactId !== null) {
+    const contact = await req.payload.findByID({
+      id: contactId,
+      collection: slugs.contacts,
+      depth: 0,
+      disableErrors: true,
+      overrideAccess: true,
+      req,
+    })
+
+    if (contact) {
+      return contact as unknown as Contact
+    }
+  }
+
   const result = await req.payload.find({
     collection: slugs.contacts,
+    depth: 0,
     limit: 1,
     overrideAccess: true,
     req,
     where: {
-      email: { equals: emailAddress },
+      email: { equals: email.to },
     },
   })
 
-  return (result.docs[0] as Contact) || null
+  return (result.docs[0] as unknown as Contact) || null
 }
 
 /**
@@ -131,11 +153,40 @@ async function unsubscribeContact(
 }
 
 /**
+ * Records the opt-out on the email as `unsubscribed` activity, once. This keeps
+ * an audit trail of when a contact opted out and from which email, and sets
+ * the email's status, which the broadcast metrics count.
+ */
+async function recordUnsubscribe(
+  req: PayloadRequest,
+  slugs: CollectionSlugs,
+  email: UnsubscribeEmail,
+): Promise<void> {
+  const activity = email.activity ?? []
+
+  if (activity.some((entry) => entry?.type === 'unsubscribed')) {
+    return
+  }
+
+  await req.payload.update({
+    id: email.id,
+    collection: slugs.emails,
+    data: {
+      activity: [...activity, { type: 'unsubscribed', timestamp: new Date().toISOString() }],
+    },
+    overrideAccess: true,
+    req,
+  })
+}
+
+/**
  * Creates the unsubscribe endpoint handler.
  *
  * Processes unsubscribe requests by validating a signed token, looking up
  * the associated email and contact, then setting the contact's emailOptIn
- * to false. Handles already-unsubscribed contacts gracefully.
+ * to false and recording the opt-out on the email. Links don't expire, so an
+ * old email's link still works. Handles already-unsubscribed contacts
+ * gracefully.
  */
 export const unsubscribeHandler = (pluginConfig: CollectionSlugOverrides = {}): PayloadHandler => {
   const slugs = getCollectionSlugs(pluginConfig)
@@ -161,7 +212,7 @@ export const unsubscribeHandler = (pluginConfig: CollectionSlugOverrides = {}): 
       const verificationResult = verifyUnsubscribeToken({ token })
 
       if (!verificationResult) {
-        return errorResponse(ErrorCodes.TOKEN_INVALID, 'Invalid or expired token', 400)
+        return errorResponse(ErrorCodes.TOKEN_INVALID, 'Invalid token', 400)
       }
 
       const { tokenId } = verificationResult
@@ -170,10 +221,6 @@ export const unsubscribeHandler = (pluginConfig: CollectionSlugOverrides = {}): 
 
       if (!unsubscribeRecord) {
         return errorResponse(ErrorCodes.TOKEN_INVALID, 'Invalid token', 400)
-      }
-
-      if (unsubscribeRecord.expiresAt && isTokenExpired(unsubscribeRecord.expiresAt)) {
-        return errorResponse(ErrorCodes.TOKEN_EXPIRED, 'Token has expired', 400)
       }
 
       if (!unsubscribeRecord.emailId) {
@@ -190,19 +237,21 @@ export const unsubscribeHandler = (pluginConfig: CollectionSlugOverrides = {}): 
         return errorResponse(ErrorCodes.NOT_FOUND, 'Associated email not found', 404)
       }
 
-      const contact = await findContactByEmail(req, slugs, email.to)
+      const contact = await findContactForEmail(req, slugs, email)
 
       if (!contact) {
-        logger.error(`Contact not found for email address ${email.to}`)
+        logger.error(`Contact not found for email ${email.id}`)
         return errorResponse(ErrorCodes.CONTACT_NOT_FOUND, 'Associated contact not found', 404)
       }
 
       if (contact.emailOptIn === false) {
+        await recordUnsubscribe(req, slugs, email)
         logger.info(`Contact ${contact.id} (${email.to}) is already unsubscribed`)
         return successResponse({ message: 'Already unsubscribed' }, 200)
       }
 
       await unsubscribeContact(req, slugs, contact.id)
+      await recordUnsubscribe(req, slugs, email)
 
       logger.info(`Contact ${contact.id} (${email.to}) successfully unsubscribed`)
 

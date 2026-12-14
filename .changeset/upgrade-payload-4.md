@@ -34,3 +34,11 @@ Forms, petitions and letters now share one implementation, so each fix above app
 - `beforeChange` and `afterChange` hooks in `petitionSignaturesOverrides` and `letterSubmissionsOverrides` no longer replace the plugin's hooks. Replacing them stopped contacts being created and tagged, autoresponses being sent and letters being delivered.
 - Autoresponses now use their reply-to address. It was passed to the template but never to the email adapter.
 - The public submission endpoints no longer include internal error messages in 500 responses. The details are still logged.
+
+Unsubscribing and autoresponses:
+
+- Unsubscribe links no longer expire. They stopped working 30 days after sending, which anti-spam laws don't allow; the signature still prevents forged links. The unsubscribe tokens collection's `expiresAt` field is removed.
+- Unsubscribing finds the contact through the email's `contact` relationship, so it still works after the contact changes their address. Emails without one fall back to the address the email was sent to.
+- Each opt-out is recorded on the email as `unsubscribed` activity, which sets its status to `unsubscribed`. The broadcast metrics card's Unsubscribed count now reflects this; it was always 0.
+- **Breaking:** form, petition and letter autoresponses are now sent by a `send-autoresponse` job on the `send-emails` queue (or `broadcastConfig.emailQueueName`), not during the request. They're retried if sending fails. Your config must run that queue, as it already must for broadcasts.
+- The `send-email` and `send-autoresponse` jobs accept string IDs as well as numbers.

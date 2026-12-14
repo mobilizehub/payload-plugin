@@ -377,6 +377,68 @@ describe('Plugin integration tests', () => {
 
       expect(updated.emailOptIn).toBe(false)
     })
+
+    it("uses an old link, finds the email's contact after an address change, and records it", async () => {
+      const suffix = Date.now()
+
+      const contact = await payload.create({
+        collection: 'contacts',
+        data: { email: `moved-${suffix}@example.com`, emailOptIn: true },
+        overrideAccess: true,
+      })
+
+      const email = await payload.create({
+        collection: 'emails',
+        data: {
+          contact: contact.id,
+          from: 'dev@mobilizehub.com',
+          html: '<p>body</p>',
+          status: 'delivered',
+          subject: 'Old newsletter',
+          to: `old-address-${suffix}@example.com`,
+        },
+        overrideAccess: true,
+      })
+
+      const tokenId = crypto.randomUUID()
+
+      await payload.create({
+        collection: 'emailUnsubscribeTokens',
+        data: { id: tokenId, emailId: email.id },
+        overrideAccess: true,
+      })
+
+      // A link from an email sent a year ago.
+      const realNow = Date.now
+      Date.now = () => realNow() - 365 * 24 * 60 * 60 * 1000
+      const token = generateUnsubscribeToken({ tokenId })
+      Date.now = realNow
+
+      const response = await unsubscribeHandler()(
+        await createPayloadRequest({
+          payload,
+          req: { json: () => Promise.resolve({ token }) },
+          user: null,
+        }),
+      )
+
+      expect(response.status).toBe(200)
+
+      const updatedContact = await payload.findByID({
+        id: contact.id,
+        collection: 'contacts',
+        overrideAccess: true,
+      })
+      const updatedEmail = await payload.findByID({
+        id: email.id,
+        collection: 'emails',
+        overrideAccess: true,
+      })
+
+      expect(updatedContact.emailOptIn).toBe(false)
+      expect(updatedEmail.status).toBe('unsubscribed')
+      expect(updatedEmail.activity?.map((entry) => entry.type)).toEqual(['unsubscribed'])
+    })
   })
 
   describe('broadcast drafts', () => {
@@ -556,10 +618,14 @@ describe('Plugin integration tests', () => {
 
       expect(response.status).toBe(201)
 
-      const sent = sentEmails.slice(before)
+      // The autoresponse is queued, not sent during the request.
+      expect(sentEmails.slice(before).filter((m) => m.to === contactEmail)).toHaveLength(0)
+
+      await payload.jobs.run({ overrideAccess: true, queue: 'send-emails' })
+
+      const sent = sentEmails.slice(before).filter((m) => m.to === contactEmail)
 
       expect(sent).toHaveLength(1)
-      expect(sent[0].to).toBe(contactEmail)
       expect(sent[0].replyTo).toBe('organiser@mobilizehub.com')
     })
 

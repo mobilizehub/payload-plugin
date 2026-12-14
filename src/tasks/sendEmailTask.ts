@@ -75,7 +75,11 @@ export const createSendEmailTask = (pluginConfig: MobilizehubPluginConfig): Task
       const { payload } = req
       const logger = payload.logger
 
-      const { broadcastId, contactId } = input as { broadcastId: number; contactId: number }
+      // IDs are numbers or strings (UUIDs), depending on the database's ID type.
+      const { broadcastId, contactId } = input as {
+        broadcastId: number | string
+        contactId: number | string
+      }
 
       const existingEmail = await checkEmailExists(req, collections.emails, broadcastId, contactId)
 
@@ -243,8 +247,9 @@ export const createSendEmailTask = (pluginConfig: MobilizehubPluginConfig): Task
       return { output: { success: true } }
     },
     inputSchema: [
-      { name: 'contactId', type: 'number', required: true },
-      { name: 'broadcastId', type: 'number', required: true },
+      // json rather than number, so UUID IDs work too
+      { name: 'contactId', type: 'json', required: true },
+      { name: 'broadcastId', type: 'json', required: true },
     ],
     outputSchema: [{ name: 'success', type: 'checkbox' }],
     retries: 3,
