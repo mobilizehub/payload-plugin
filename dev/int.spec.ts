@@ -17,16 +17,16 @@ let config: SanitizedConfig
 
 const lexicalContent = {
   root: {
-    type: 'root',
+    type: 'root' as const,
     children: [
       {
-        type: 'paragraph',
+        type: 'paragraph' as const,
         children: [
           {
-            type: 'text',
+            type: 'text' as const,
             detail: 0,
             format: 0,
-            mode: 'normal',
+            mode: 'normal' as const,
             style: '',
             text: 'Hello',
             version: 1,
@@ -85,6 +85,7 @@ describe('Plugin integration tests', () => {
           blocks: [],
           status: 'published',
         },
+        overrideAccess: true,
       })
 
       expect(page.name).toBe('Home')
@@ -110,6 +111,7 @@ describe('Plugin integration tests', () => {
           subject: 'Idempotency check',
           to: 'all',
         },
+        overrideAccess: true,
       })
 
       const contact = await payload.create({
@@ -120,6 +122,7 @@ describe('Plugin integration tests', () => {
           firstName: 'Ida',
           lastName: 'Potent',
         },
+        overrideAccess: true,
       })
 
       const pluginConfig = {
@@ -147,6 +150,7 @@ describe('Plugin integration tests', () => {
 
       const { docs } = await payload.find({
         collection: 'emails',
+        overrideAccess: true,
         where: {
           and: [{ broadcast: { equals: broadcast.id } }, { contact: { equals: contact.id } }],
         },
@@ -174,6 +178,7 @@ describe('Plugin integration tests', () => {
         collection: 'emailUnsubscribeTokens',
         depth: 0,
         disableErrors: true,
+        overrideAccess: true,
       })
 
       expect(token?.emailId).toBe(email.id)
@@ -191,6 +196,7 @@ describe('Plugin integration tests', () => {
           subject: 'Duplicate check',
           to: 'all',
         },
+        overrideAccess: true,
       })
 
       const contact = await payload.create({
@@ -201,6 +207,7 @@ describe('Plugin integration tests', () => {
           firstName: 'Dupe',
           lastName: 'Check',
         },
+        overrideAccess: true,
       })
 
       const data = {
@@ -213,9 +220,11 @@ describe('Plugin integration tests', () => {
         to: contact.email,
       }
 
-      await payload.create({ collection: 'emails', data })
+      await payload.create({ collection: 'emails', data, overrideAccess: true })
 
-      await expect(payload.create({ collection: 'emails', data })).rejects.toThrow()
+      await expect(
+        payload.create({ collection: 'emails', data, overrideAccess: true }),
+      ).rejects.toThrow()
     })
   })
 
@@ -227,6 +236,7 @@ describe('Plugin integration tests', () => {
       const tag = await payload.create({
         collection: 'tags',
         data: { name: `Letter writers ${suffix}` },
+        overrideAccess: true,
       })
 
       const letter = await payload.create({
@@ -247,6 +257,7 @@ describe('Plugin integration tests', () => {
           tags: [tag.id],
           target: 'Joe Smith',
         },
+        overrideAccess: true,
       })
 
       const before = sentEmails.length
@@ -266,6 +277,7 @@ describe('Plugin integration tests', () => {
 
       const { docs: submissions } = await payload.find({
         collection: 'letterSubmissions',
+        overrideAccess: true,
         where: { letter: { equals: letter.id } },
       })
 
@@ -275,6 +287,7 @@ describe('Plugin integration tests', () => {
 
       const { docs: emails } = await payload.find({
         collection: 'emails',
+        overrideAccess: true,
         where: { letterSubmission: { equals: submissions[0].id } },
       })
 
@@ -301,6 +314,7 @@ describe('Plugin integration tests', () => {
 
       const { docs: contacts } = await payload.find({
         collection: 'contacts',
+        overrideAccess: true,
         where: { email: { equals: contactEmail } },
       })
 
@@ -320,6 +334,7 @@ describe('Plugin integration tests', () => {
           firstName: 'Una',
           lastName: 'Subscribe',
         },
+        overrideAccess: true,
       })
 
       const email = await payload.create({
@@ -331,6 +346,7 @@ describe('Plugin integration tests', () => {
           subject: 'Unsubscribe check',
           to: contact.email,
         },
+        overrideAccess: true,
       })
 
       const tokenId = crypto.randomUUID()
@@ -338,6 +354,7 @@ describe('Plugin integration tests', () => {
       await payload.create({
         collection: 'emailUnsubscribeTokens',
         data: { id: tokenId, emailId: email.id },
+        overrideAccess: true,
       })
 
       const handler = unsubscribeHandler()
@@ -348,7 +365,11 @@ describe('Plugin integration tests', () => {
 
       expect(response.status).toBe(200)
 
-      const updated = await payload.findByID({ id: contact.id, collection: 'contacts' })
+      const updated = await payload.findByID({
+        id: contact.id,
+        collection: 'contacts',
+        overrideAccess: true,
+      })
 
       expect(updated.emailOptIn).toBe(false)
     })

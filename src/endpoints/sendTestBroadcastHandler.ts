@@ -127,7 +127,7 @@ async function sendTestEmail(
 
   const { render, sendEmail } = emailConfig(req)
 
-  const parsedContent = await parseLexicalContent(broadcast.content!, payload.config)
+  const parsedContent = parseLexicalContent(broadcast.content!, payload.config)
 
   const fromAddress = formatFromAddress(broadcast.fromName!, broadcast.fromAddress!)
 

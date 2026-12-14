@@ -111,7 +111,7 @@ export const createSendEmailTask = (pluginConfig: MobilizehubPluginConfig): Task
       const sender = pluginConfig.email({ payload })
       const fromAddress = formatFromAddress(broadcast.fromName, broadcast.fromAddress)
 
-      const parsedContent = await parseLexicalContent(
+      const parsedContent = parseLexicalContent(
         broadcast.content as SerializedEditorState,
         payload.config,
       )

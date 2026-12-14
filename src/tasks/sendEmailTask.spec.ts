@@ -8,13 +8,11 @@ import { EmailSendError } from '../adapters/resend-adapter.js'
 import { createSendEmailTask } from './sendEmailTask.js'
 
 vi.mock('../utils/lexical.js', () => ({
-  parseLexicalContent: vi.fn(() =>
-    Promise.resolve({
-      html: '<p>body</p>',
-      markdown: 'body',
-      plainText: 'body',
-    }),
-  ),
+  parseLexicalContent: vi.fn(() => ({
+    html: '<p>body</p>',
+    markdown: 'body',
+    plainText: 'body',
+  })),
 }))
 
 process.env.PAYLOAD_SECRET = 'test-secret'

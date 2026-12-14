@@ -7,6 +7,7 @@ import { devUser } from './helpers/credentials.js'
 async function seedUser(payload: Payload) {
   const { totalDocs } = await payload.count({
     collection: 'users',
+    overrideAccess: true,
     where: {
       email: {
         equals: devUser.email,
@@ -18,6 +19,7 @@ async function seedUser(payload: Payload) {
     await payload.create({
       collection: 'users',
       data: devUser,
+      overrideAccess: true,
     })
   }
 }
@@ -25,6 +27,7 @@ async function seedUser(payload: Payload) {
 async function seedContact(payload: Payload) {
   const { totalDocs } = await payload.count({
     collection: 'contacts',
+    overrideAccess: true,
   })
 
   if (!totalDocs) {
@@ -34,6 +37,7 @@ async function seedContact(payload: Payload) {
       await payload.create({
         collection: 'contacts',
         data: { ...contact, emailOptIn: true },
+        overrideAccess: true,
       })
     }
   }
@@ -42,6 +46,7 @@ async function seedContact(payload: Payload) {
 async function seedBroadcast(payload: Payload) {
   const { totalDocs } = await payload.count({
     collection: 'broadcasts',
+    overrideAccess: true,
   })
   if (!totalDocs) {
     await payload.create({
@@ -89,6 +94,7 @@ async function seedBroadcast(payload: Payload) {
         tags: [],
         to: 'all',
       },
+      overrideAccess: true,
     })
   }
 }
@@ -96,6 +102,7 @@ async function seedBroadcast(payload: Payload) {
 async function seedLetter(payload: Payload) {
   const { totalDocs } = await payload.count({
     collection: 'letters',
+    overrideAccess: true,
   })
 
   if (!totalDocs) {
@@ -104,9 +111,7 @@ async function seedLetter(payload: Payload) {
       data: {
         name: 'Letter',
         slug: 'letter',
-        body:
-          'Dear Joe Smith,\n\n' +
-          'I am writing to ask you to take action.',
+        body: 'Dear Joe Smith,\n\n' + 'I am writing to ask you to take action.',
         contactFields: [
           { blockType: 'email', label: 'Email', required: true },
           { blockType: 'firstName', label: 'First Name', required: true },
@@ -121,6 +126,7 @@ async function seedLetter(payload: Payload) {
         submitButtonLabel: 'Send Letter',
         target: 'Joe Smith',
       },
+      overrideAccess: true,
     })
   }
 }

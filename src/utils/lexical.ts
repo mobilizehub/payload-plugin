@@ -11,15 +11,15 @@ import { convertLexicalToPlaintext } from '@payloadcms/richtext-lexical/plaintex
  * @param payloadConfig - The Payload CMS configuration
  * @returns Parsed content in HTML, Markdown, and Plain Text formats
  */
-export async function parseLexicalContent(
+export function parseLexicalContent(
   content: SerializedEditorState,
   payloadConfig: Payload['config'],
-): Promise<{
+): {
   html: string
   markdown: string
   plainText: string
-}> {
-  const editorConfig = await editorConfigFactory.default({ config: payloadConfig })
+} {
+  const editorConfig = editorConfigFactory.default({ config: payloadConfig })
 
   return {
     html: convertLexicalToHTML({ data: content }),

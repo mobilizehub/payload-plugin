@@ -117,7 +117,7 @@ export const createSendLetterAutoresponseHook = (
       const { render, sendEmail } = pluginConfig.email(req)
 
       // Parse Lexical content
-      const parsedContent = await parseLexicalContent(content, payload.config)
+      const parsedContent = parseLexicalContent(content, payload.config)
 
       // Format from address
       const formattedFromAddress = formatFromAddress(fromName, fromAddress)
