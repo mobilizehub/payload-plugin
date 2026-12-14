@@ -94,7 +94,7 @@ async function getPublishedForm(
       return null
     }
 
-    return form as FormDocument
+    return form
   } catch {
     return null
   }
@@ -184,7 +184,7 @@ export const formSubmissionHandler = (pluginConfig: MobilizehubPluginConfig): Pa
         collection: formSubmissionsSlug,
         data: {
           data,
-          form: form.id as number,
+          form: form.id,
         },
         req,
         // Use internal context to bypass access control

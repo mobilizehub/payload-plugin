@@ -94,7 +94,7 @@ async function getPublishedPetition(
       return null
     }
 
-    return petition as PetitionDocument
+    return petition
   } catch {
     return null
   }
@@ -185,7 +185,7 @@ export const petitionSignatureHandler = (pluginConfig: MobilizehubPluginConfig):
         collection: petitionSignaturesSlug,
         data: {
           data,
-          petition: petition.id as number,
+          petition: petition.id,
         },
         req,
         // Use internal context to bypass access control

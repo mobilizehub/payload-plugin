@@ -130,10 +130,7 @@ export const createSendBroadcastsTask = (pluginConfig: MobilizehubPluginConfig):
       }
 
       const broadcast = parsed.data
-      const whereClause = buildContactsWhereClause(
-        broadcast,
-        rawBroadcast as Record<string, unknown>,
-      )
+      const whereClause = buildContactsWhereClause(broadcast, rawBroadcast)
 
       const { docs: contacts } = await payload.find({
         collection: 'contacts',

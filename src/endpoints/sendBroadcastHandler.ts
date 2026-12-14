@@ -40,7 +40,7 @@ async function findBroadcastById(
       overrideAccess: true,
       req,
     })
-    return broadcast as Broadcast | null
+    return broadcast
   } catch {
     return null
   }

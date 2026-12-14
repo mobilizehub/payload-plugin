@@ -101,7 +101,7 @@ async function getPublishedLetter(
       return null
     }
 
-    return letter as LetterDocument
+    return letter
   } catch {
     return null
   }
@@ -225,7 +225,7 @@ export const letterSubmissionHandler = (pluginConfig: MobilizehubPluginConfig): 
           body: letterBody,
           data,
           edited: letterBody !== campaignBody,
-          letter: letter.id as number,
+          letter: letter.id,
           subject: letter.subject,
         },
         req,

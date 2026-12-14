@@ -227,7 +227,7 @@ async function findEmailByProviderId(
     },
   })
 
-  return (result.docs[0] as { activity?: unknown[]; id: number | string }) || null
+  return result.docs[0] || null
 }
 
 /**
