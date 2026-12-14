@@ -28,7 +28,7 @@ type SendTestEmailBody = {
 }
 
 type ValidationResult =
-  | { broadcastId: number; success: true; testEmail: string }
+  | { broadcastId: number | string; success: true; testEmail: string }
   | { code: string; error: string; success: false }
 
 /**
@@ -37,10 +37,13 @@ type ValidationResult =
 function validateRequestBody(body: SendTestEmailBody): ValidationResult {
   const { broadcastId, testEmail } = body
 
-  if (typeof broadcastId !== 'number') {
+  const validId =
+    typeof broadcastId === 'number' || (typeof broadcastId === 'string' && broadcastId !== '')
+
+  if (!validId) {
     return {
       code: ErrorCodes.VALIDATION_ERROR,
-      error: 'broadcastId is required and must be a number',
+      error: 'broadcastId is required and must be a number or string',
       success: false,
     }
   }
@@ -108,7 +111,7 @@ function validateBroadcastFields(
 async function sendTestEmail(
   req: PayloadRequest,
   slugs: CollectionSlugs,
-  broadcastId: number,
+  broadcastId: number | string,
   testEmail: string,
   emailConfig: MobilizehubPluginConfig['email'],
 ): Promise<Response> {

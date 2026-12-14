@@ -41,4 +41,4 @@ Unsubscribing and autoresponses:
 - Unsubscribing finds the contact through the email's `contact` relationship, so it still works after the contact changes their address. Emails without one fall back to the address the email was sent to.
 - Each opt-out is recorded on the email as `unsubscribed` activity, which sets its status to `unsubscribed`. The broadcast metrics card's Unsubscribed count now reflects this; it was always 0.
 - **Breaking:** form, petition and letter autoresponses are now sent by a `send-autoresponse` job on the `send-emails` queue (or `broadcastConfig.emailQueueName`), not during the request. They're retried if sending fails. Your config must run that queue, as it already must for broadcasts.
-- The `send-email` and `send-autoresponse` jobs accept string IDs as well as numbers.
+- Broadcasts work with UUID IDs (`idType: 'uuid'`). The send-broadcasts job, the send-email job, the test-email endpoint and the metrics card accept string IDs. **Breaking:** the broadcast's `meta.lastProcessedContactId` field changes from a number to text, and starts empty instead of `0`.

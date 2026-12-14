@@ -10,7 +10,7 @@ import { getCollectionSlugs } from '../utils/collection-slugs.js'
  * Schema for validating broadcast documents before processing.
  */
 const BroadcastSchema = z.object({
-  id: z.number(),
+  id: z.union([z.number(), z.string()]),
   content: z.any().refine((val) => val !== undefined && val !== null, {
     message: 'Broadcast content is missing',
   }),
@@ -18,7 +18,8 @@ const BroadcastSchema = z.object({
   fromName: z.string().min(1, { message: 'From name is required' }),
   meta: z.object({
     contactsCount: z.number().min(0),
-    lastProcessedContactId: z.number().min(0).default(0),
+    // The last contact queued, or null before the first batch.
+    lastProcessedContactId: z.union([z.number(), z.string()]).nullish(),
     processedCount: z.number().min(0),
   }),
   subject: z.string().min(1, { message: 'Subject is required' }),
@@ -57,11 +58,18 @@ function safeParseBroadcast(broadcast: unknown) {
 function buildContactsWhereClause(
   broadcast: ParsedBroadcast,
   rawBroadcast: Record<string, unknown>,
+  contactIDType: 'number' | 'text',
 ): Where {
-  const conditions: Where[] = [
-    { emailOptIn: { equals: true } },
-    { id: { greater_than: broadcast.meta.lastProcessedContactId } },
-  ]
+  const conditions: Where[] = [{ emailOptIn: { equals: true } }]
+
+  // The cursor is stored as text; numeric IDs must be compared as numbers.
+  const cursor = broadcast.meta.lastProcessedContactId
+
+  if (cursor !== null && cursor !== undefined && cursor !== '') {
+    conditions.push({
+      id: { greater_than: contactIDType === 'number' ? Number(cursor) : String(cursor) },
+    })
+  }
 
   // Tags may be populated objects or raw IDs depending on query depth
   if (broadcast.to === 'tags' && Array.isArray(rawBroadcast.tags) && rawBroadcast.tags.length > 0) {
@@ -72,13 +80,6 @@ function buildContactsWhereClause(
   }
 
   return { and: conditions }
-}
-
-/**
- * Extracts a numeric ID from a contact, handling string IDs from some database adapters.
- */
-function getLastContactId(contact: { id: number | string }): number {
-  return typeof contact.id === 'number' ? contact.id : parseInt(contact.id, 10)
 }
 
 /**
@@ -133,7 +134,9 @@ export const createSendBroadcastsTask = (pluginConfig: MobilizehubPluginConfig):
       }
 
       const broadcast = parsed.data
-      const whereClause = buildContactsWhereClause(broadcast, rawBroadcast)
+      const contactIDType =
+        payload.collections[collections.contacts]?.customIDType ?? payload.db.defaultIDType
+      const whereClause = buildContactsWhereClause(broadcast, rawBroadcast, contactIDType)
 
       const { docs: contacts } = await payload.find({
         collection: collections.contacts,
@@ -176,7 +179,7 @@ export const createSendBroadcastsTask = (pluginConfig: MobilizehubPluginConfig):
         collection: collections.broadcasts,
         data: {
           meta: {
-            lastProcessedContactId: getLastContactId(contacts[contacts.length - 1]),
+            lastProcessedContactId: String(contacts[contacts.length - 1].id),
             processedCount: broadcast.meta.processedCount + contacts.length,
           },
         },

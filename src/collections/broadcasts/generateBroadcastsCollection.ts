@@ -180,12 +180,12 @@ export const generateBroadcastsCollection = (broadcastsConfig: MobilizehubPlugin
           defaultValue: 0,
         },
         {
+          // text, so it holds a numeric or UUID contact ID
           name: 'lastProcessedContactId',
-          type: 'number',
+          type: 'text',
           admin: {
             description: 'Used for cursor-based pagination during batch processing',
           },
-          defaultValue: 0,
         },
       ],
     },

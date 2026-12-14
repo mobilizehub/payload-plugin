@@ -757,7 +757,7 @@ describe('Plugin integration tests', () => {
         id: broadcast.id,
         collection: 'broadcasts',
         data: {
-          meta: { contactsCount: 1, lastProcessedContactId: 0, processedCount: 0 },
+          meta: { contactsCount: 1, lastProcessedContactId: null, processedCount: 0 },
           status: 'sending',
         },
         overrideAccess: true,

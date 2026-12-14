@@ -12,7 +12,7 @@ export const MetricsCards = async ({
 }: {
   /** Set by the broadcasts collection's field config, so renamed collections are queried. */
   broadcastsSlug?: CollectionSlug
-  data: { id: number }
+  data: { id: number | string }
   emailsSlug?: CollectionSlug
   payload: Payload
 }) => {

@@ -994,7 +994,7 @@ export interface Broadcast {
     /**
      * Used for cursor-based pagination during batch processing
      */
-    lastProcessedContactId?: number | null;
+    lastProcessedContactId?: string | null;
   };
   createdBy?: {
     relationTo: 'users';

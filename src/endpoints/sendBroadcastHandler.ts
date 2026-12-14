@@ -135,7 +135,7 @@ export const sendBroadcastHandler = (
         data: {
           meta: {
             contactsCount: contactsCount.totalDocs,
-            lastProcessedContactId: 0,
+            lastProcessedContactId: null,
             processedCount: 0,
           },
           status: 'sending',
