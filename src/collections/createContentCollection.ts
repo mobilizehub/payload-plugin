@@ -92,7 +92,8 @@ export const createContentCollection = ({
     ...(labels || overrides?.labels ? { labels: { ...labels, ...overrides?.labels } } : {}),
     slug: overrides?.slug || slug,
     access: {
-      read: () => true,
+      // Published documents are public; drafts are for logged-in users only.
+      read: ({ req }) => (req.user ? true : { status: { equals: 'published' } }),
       ...(overrides?.access || {}),
     },
     admin: {

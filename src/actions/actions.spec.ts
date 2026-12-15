@@ -57,6 +57,13 @@ describe('createContentCollection', () => {
     expect(tabsOf(collection.fields)?.tabs.map((tab) => tab.label)).toEqual(['Content', 'SEO'])
   })
 
+  it('hides drafts from people who are not logged in', () => {
+    const read = collection.access?.read
+
+    expect(read?.({ req: { user: null } } as never)).toEqual({ status: { equals: 'published' } })
+    expect(read?.({ req: { user: { id: 1 } } } as never)).toBe(true)
+  })
+
   it('turns hierarchy off unless asked', () => {
     expect(collection.hierarchy).toBe(false)
     expect(
@@ -146,5 +153,18 @@ describe('turning off petitions and letters', () => {
     expect(paths).not.toContain('/letters.createSubmission')
     expect(paths).toContain('/forms.createSubmission')
     expect(named(emails?.fields ?? [])).not.toContain('letterSubmission')
+  })
+
+  it('limits the autoresponse task to the actions that are turned on', async () => {
+    const actionOptions = async (options: Partial<MobilizehubPluginConfig>) => {
+      const config = await build(options)
+      const task = config.jobs?.tasks?.find((t) => t.slug === 'send-autoresponse')
+      const action = task?.inputSchema?.find((f) => 'name' in f && f.name === 'action')
+
+      return action && 'options' in action ? action.options : undefined
+    }
+
+    expect(await actionOptions({})).toEqual(['forms', 'petitions', 'letters'])
+    expect(await actionOptions({ letters: false, petitions: false })).toEqual(['forms'])
   })
 })

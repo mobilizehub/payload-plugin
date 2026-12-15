@@ -190,12 +190,18 @@ export const createSendAutoresponseHook = (
  */
 export const createSendAutoresponseTask = (pluginConfig: MobilizehubPluginConfig): TaskConfig => {
   const actions = getActionDefinitions(pluginConfig)
+  // Only the actions that are turned on, so jobs can't name a missing collection.
+  const enabledActions: ActionKey[] = [
+    'forms',
+    ...(pluginConfig.petitions !== false ? (['petitions'] as const) : []),
+    ...(pluginConfig.letters !== false ? (['letters'] as const) : []),
+  ]
 
   return {
     slug: SEND_AUTORESPONSE_TASK,
     handler: async ({ input, req }) => {
       const { action, submissionId } = input as SendAutoresponseInput
-      const definition = actions[action] as ActionDefinition | undefined
+      const definition = enabledActions.includes(action) ? actions[action] : undefined
 
       if (!definition) {
         throw new Error(`Unknown action "${String(action)}" for autoresponse`)
@@ -209,7 +215,7 @@ export const createSendAutoresponseTask = (pluginConfig: MobilizehubPluginConfig
       {
         name: 'action',
         type: 'select',
-        options: ['forms', 'petitions', 'letters'],
+        options: enabledActions,
         required: true,
       },
       // json rather than number or text, so numeric and UUID IDs both work

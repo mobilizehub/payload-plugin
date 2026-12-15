@@ -14,6 +14,7 @@ import { createSendBroadcastsTask } from '../tasks/sendBroadcastsTask.js'
 import { getCollectionSlugs } from '../utils/collection-slugs.js'
 import { generateUnsubscribeToken } from '../utils/unsubscribe-token.js'
 import { generateBroadcastsCollection } from './broadcasts/generateBroadcastsCollection.js'
+import { generateContactsCollection } from './contacts/generateContactsCollection.js'
 import { generateEmailsCollection } from './emails/generateEmailsCollection.js'
 import { generateFormSubmissionsCollection } from './form-submissions/generateFormSubmissionsCollection.js'
 import { generateTagsCollection } from './tags/generateTagsCollection.js'
@@ -90,12 +91,49 @@ describe('collection config', () => {
   it('honours admin.hidden: false on collections hidden by default', () => {
     const config = {
       formSubmissionsOverrides: { admin: { hidden: false } },
-      tagsOverrides: { admin: { hidden: false } },
     } as unknown as MobilizehubPluginConfig
 
-    expect(generateTagsCollection(config).admin?.hidden).toBe(false)
     expect(generateFormSubmissionsCollection(config).admin?.hidden).toBe(false)
-    expect(generateTagsCollection({}).admin?.hidden).toBe(true)
+    expect(generateFormSubmissionsCollection({} as MobilizehubPluginConfig).admin?.hidden).toBe(
+      true,
+    )
+  })
+
+  it('shows tags in the admin nav unless hidden', () => {
+    expect(generateTagsCollection({}).admin?.hidden).toBe(false)
+    expect(generateTagsCollection({ tagsOverrides: { admin: { hidden: true } } }).admin?.hidden).toBe(
+      true,
+    )
+  })
+
+  it('requires unique tag names', () => {
+    const name = generateTagsCollection({}).fields.find((f) => 'name' in f && f.name === 'name')
+    expect(name && 'unique' in name && name.unique).toBe(true)
+    expect(name && 'required' in name && name.required).toBe(true)
+  })
+
+  it('only lets logged-in users delete or edit draft broadcasts', () => {
+    const access = generateBroadcastsCollection({ email: () => email }).access
+    const user = { req: { user: { id: 1 } } } as never
+    const anon = { req: { user: null } } as never
+    const drafts = { status: { equals: 'draft' } }
+
+    expect(access?.delete?.(user)).toEqual(drafts)
+    expect(access?.update?.(user)).toEqual(drafts)
+    expect(access?.delete?.(anon)).toBe(false)
+  })
+
+  it('lists petition signatures and letters sent on contacts, when turned on', () => {
+    const joins = (config: Parameters<typeof generateContactsCollection>[0]) => {
+      const tabs = generateContactsCollection(config).fields.find(
+        (f): f is TabsField => f.type === 'tabs',
+      )?.tabs
+      const submissions = tabs?.find((t) => t.label === 'Submissions')?.fields ?? []
+      return submissions.flatMap((f) => ('name' in f ? [f.name] : []))
+    }
+
+    expect(joins({})).toEqual(['formSubmissions', 'petitionSignatures', 'letterSubmissions'])
+    expect(joins({ letters: false, petitions: false })).toEqual(['formSubmissions'])
   })
 })
 
@@ -111,6 +149,11 @@ describe('broadcasts layout', () => {
   it('puts name first, in the sidebar', () => {
     expect(named(fields)[0]).toBe('name')
     expect(position('name')).toBe('sidebar')
+  })
+
+  it('requires a name, like the other collections', () => {
+    const name = fields.find((f) => 'name' in f && f.name === 'name')
+    expect(name && 'required' in name && name.required).toBe(true)
   })
 
   it('puts status, sender and audience in the sidebar', () => {

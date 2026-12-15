@@ -1,9 +1,16 @@
-import type { CollectionConfig, Field } from 'payload'
+import type { Access, CollectionConfig, Field } from 'payload'
 
 import type { MobilizehubPluginConfig } from '../../types/index.js'
 
 import { authenticated } from '../../access/authenticated.js'
+import { createNameField } from '../../fields/name.js'
 import { getCollectionSlugs } from '../../utils/collection-slugs.js'
+
+/**
+ * Lets a logged-in user act on draft broadcasts only. Returning the constraint
+ * unconditionally would let anyone act on a draft.
+ */
+const draftsOnly: Access = ({ req }) => (req.user ? { status: { equals: 'draft' } } : false)
 
 export const generateBroadcastsCollection = (broadcastsConfig: MobilizehubPluginConfig) => {
   /**
@@ -13,13 +20,11 @@ export const generateBroadcastsCollection = (broadcastsConfig: MobilizehubPlugin
    */
   const defaultFields: Field[] = [
     {
-      name: 'name',
-      type: 'text',
+      ...createNameField(),
       access: {
         update: ({ doc }) => doc?.status === 'draft',
       },
       admin: {
-        description: 'This is for internal reference only.',
         position: 'sidebar',
       },
     },
@@ -58,7 +63,7 @@ export const generateBroadcastsCollection = (broadcastsConfig: MobilizehubPlugin
       admin: {
         condition: (data) => Boolean(data?.sentAt),
         date: { pickerAppearance: 'dayAndTime' },
-        description: 'When every email had been queued.',
+        description: 'When every email has been queued.',
         position: 'sidebar',
         readOnly: true,
       },
@@ -231,10 +236,11 @@ export const generateBroadcastsCollection = (broadcastsConfig: MobilizehubPlugin
     ...(broadcastsConfig.broadcastsOverrides || {}),
     slug: getCollectionSlugs(broadcastsConfig).broadcasts,
     access: {
+      // Only drafts can be deleted: once a broadcast is scheduled or sending,
+      // its emails point back to it.
+      delete: draftsOnly,
       read: authenticated,
-      // Only drafts are editable, and only by a logged-in user. Returning the
-      // constraint unconditionally would let anyone PATCH a draft.
-      update: ({ req }) => (req.user ? { status: { equals: 'draft' } } : false),
+      update: draftsOnly,
       ...(broadcastsConfig.broadcastsOverrides?.access || {}),
     },
     admin: {
