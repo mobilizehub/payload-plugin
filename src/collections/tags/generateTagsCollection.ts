@@ -3,6 +3,7 @@ import type { CollectionConfig, Field } from 'payload'
 import type { MobilizehubPluginConfig } from '../../types/index.js'
 
 import { authenticated } from '../../access/authenticated.js'
+import { createNameField } from '../../fields/name.js'
 import { getCollectionSlugs } from '../../utils/collection-slugs.js'
 
 export const generateTagsCollection = (
@@ -10,9 +11,8 @@ export const generateTagsCollection = (
 ): CollectionConfig => {
   const defaultFields: Field[] = [
     {
-      name: 'name',
-      type: 'text',
-      required: true,
+      ...createNameField(),
+      unique: true,
     },
   ]
 
@@ -27,7 +27,7 @@ export const generateTagsCollection = (
     },
     admin: {
       ...(tagsConfig.tagsOverrides?.admin || {}),
-      hidden: tagsConfig.tagsOverrides?.admin?.hidden ?? true,
+      hidden: tagsConfig.tagsOverrides?.admin?.hidden ?? false,
       useAsTitle: tagsConfig.tagsOverrides?.admin?.useAsTitle || 'name',
     },
     fields: tagsConfig.tagsOverrides?.fields

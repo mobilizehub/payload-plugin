@@ -217,6 +217,8 @@ export interface Config {
   collectionsJoins: {
     contacts: {
       formSubmissions: 'formSubmissions';
+      petitionSignatures: 'petitionSignatures';
+      letterSubmissions: 'letterSubmissions';
     };
     broadcasts: {
       emails: 'emails';
@@ -715,10 +717,26 @@ export interface Contact {
       )
     | null;
   /**
-   * Form submissions made by this contact
+   * Forms this contact has submitted.
    */
   formSubmissions?: {
     docs?: (number | FormSubmission)[];
+    hasNextPage?: boolean;
+    totalDocs?: number;
+  };
+  /**
+   * Petitions this contact has signed.
+   */
+  petitionSignatures?: {
+    docs?: (number | PetitionSignature)[];
+    hasNextPage?: boolean;
+    totalDocs?: number;
+  };
+  /**
+   * Letters this contact has sent.
+   */
+  letterSubmissions?: {
+    docs?: (number | LetterSubmission)[];
     hasNextPage?: boolean;
     totalDocs?: number;
   };
@@ -949,52 +967,100 @@ export interface Country {
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "broadcasts".
+ * via the `definition` "petitionSignatures".
  */
-export interface Broadcast {
+export interface PetitionSignature {
   id: number;
-  status?: ('draft' | 'scheduled' | 'sending' | 'sent' | 'cancelled' | 'failed') | null;
+  petition: number | Petition;
+  contact?: (number | null) | Contact;
+  createdAt: string;
   /**
-   * When the broadcast will start sending.
+   * The raw data submitted with the petition signature.
    */
-  scheduledAt?: string | null;
+  data?:
+    | {
+        [k: string]: unknown;
+      }
+    | unknown[]
+    | string
+    | number
+    | boolean
+    | null;
+  updatedAt: string;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "petitions".
+ */
+export interface Petition {
+  id: number;
+  name: string;
+  status?: ('draft' | 'published') | null;
+  slug: string;
+  publishedAt?: string | null;
+  headline?: string | null;
+  content?: LexicalRichText<LexicalNodes_A61051A9> | null;
   /**
-   * When every email had been queued.
+   * The person or organisation the petition is addressed to.
    */
-  sentAt?: string | null;
+  target?: string | null;
   /**
-   * This is for internal reference only.
+   * What the petition is asking for.
    */
-  name?: string | null;
-  fromName: string;
+  ask?: string | null;
   /**
-   * The from address is set in the email configuration.
+   * The number of signatures this petition is aiming for.
    */
-  fromAddress: string;
+  goal?: number | null;
+  legend?: string | null;
   /**
-   * Choose how to segment the recipients of this broadcast.
+   * Configure the fields to be included in the contact form.
    */
-  to?: ('all' | 'tags') | null;
+  contactFields?:
+    | (
+        | Email
+        | EmailOptIn
+        | FirstName
+        | LastName
+        | MobileNumber
+        | MobileOptIn
+        | Address
+        | City
+        | State
+        | Zip
+        | Country
+      )[]
+    | null;
+  submitButtonLabel?: string | null;
   /**
-   * Select one or more tags to send this broadcast to contacts with any of the selected tags who have opted in to receive emails.
+   * Choose whether to display an on-page message or redirect to a different page after they sign the petition.
+   */
+  confirmationType?: ('message' | 'redirect') | null;
+  confirmationMessage?: LexicalRichText<LexicalNodes_A61051A9> | null;
+  /**
+   * A path on this site, such as /thank-you, or a full URL.
+   */
+  url?: string | null;
+  /**
+   * Tag all contacts who sign this petition with these tags.
    */
   tags?: (number | Tag)[] | null;
-  replyTo?: string | null;
-  subject: string;
-  previewText?: string | null;
-  content?: LexicalRichText<LexicalNodes_A61051A9> | null;
-  emails?: {
-    docs?: (number | Email1)[];
+  autoresponse: {
+    enabled?: boolean | null;
+    fromName: string;
+    /**
+     * The from address is set in the email configuration.
+     */
+    fromAddress: string;
+    replyTo?: string | null;
+    subject?: string | null;
+    previewText?: string | null;
+    content?: LexicalRichText<LexicalNodes_A61051A9> | null;
+  };
+  petitionSignatures?: {
+    docs?: (number | PetitionSignature)[];
     hasNextPage?: boolean;
     totalDocs?: number;
-  };
-  meta?: {
-    contactsCount?: number | null;
-    processedCount?: number | null;
-    /**
-     * Used for cursor-based pagination during batch processing
-     */
-    lastProcessedContactId?: string | null;
   };
   createdBy?: {
     relationTo: 'users';
@@ -1004,34 +1070,6 @@ export interface Broadcast {
     relationTo: 'users';
     value: number | User;
   } | null;
-  updatedAt: string;
-  createdAt: string;
-}
-/**
- * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "emails".
- */
-export interface Email1 {
-  id: number;
-  providerId?: string | null;
-  idempotencyKey?: string | null;
-  unsubscribeTokenId?: string | null;
-  status: 'queued' | 'failed' | 'sent' | 'delivered' | 'bounced' | 'unsubscribed' | 'complained';
-  broadcast?: (number | null) | Broadcast;
-  letterSubmission?: (number | null) | LetterSubmission;
-  contact?: (number | null) | Contact;
-  from: string;
-  replyTo?: string | null;
-  activity?:
-    | {
-        type: 'sent' | 'delivered' | 'opened' | 'clicked' | 'bounced' | 'unsubscribed' | 'complained' | 'failed';
-        timestamp: string;
-        id?: string | null;
-      }[]
-    | null;
-  subject: string;
-  to: string;
-  html: string;
   updatedAt: string;
   createdAt: string;
 }
@@ -1084,13 +1122,13 @@ export interface Letter {
   headline?: string | null;
   content?: LexicalRichText<LexicalNodes_A61051A9> | null;
   /**
-   * Who or what is this letter addressed to?
+   * The person or organisation the letter is addressed to.
    */
   target?: string | null;
   /**
-   * What is the email of the target this letter is addressed to?
+   * The email address the letter is sent to.
    */
-  email?: string | null;
+  email: string;
   /**
    * The subject of the letter.
    */
@@ -1099,9 +1137,12 @@ export interface Letter {
    * The body of the letter.
    */
   body?: string | null;
+  /**
+   * Let senders change the subject and body before sending.
+   */
   editable?: boolean | null;
   /**
-   * The target number of letters for this campaign.
+   * The number of letters this campaign is aiming for.
    */
   goal?: number | null;
   legend?: string | null;
@@ -1167,110 +1208,77 @@ export interface Letter {
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "emailUnsubscribeTokens".
+ * via the `definition` "emails".
  */
-export interface EmailUnsubscribeToken {
-  id: string;
-  emailId?: (number | null) | Email1;
-  updatedAt: string;
-  createdAt: string;
-}
-/**
- * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "petitionSignatures".
- */
-export interface PetitionSignature {
+export interface Email1 {
   id: number;
-  petition: number | Petition;
+  providerId?: string | null;
+  idempotencyKey?: string | null;
+  unsubscribeTokenId?: string | null;
+  status: 'queued' | 'failed' | 'sent' | 'delivered' | 'bounced' | 'unsubscribed' | 'complained';
+  broadcast?: (number | null) | Broadcast;
+  letterSubmission?: (number | null) | LetterSubmission;
   contact?: (number | null) | Contact;
-  createdAt: string;
-  /**
-   * The raw data submitted with the petition signature.
-   */
-  data?:
+  from: string;
+  replyTo?: string | null;
+  activity?:
     | {
-        [k: string]: unknown;
-      }
-    | unknown[]
-    | string
-    | number
-    | boolean
+        type: 'sent' | 'delivered' | 'opened' | 'clicked' | 'bounced' | 'unsubscribed' | 'complained' | 'failed';
+        timestamp: string;
+        id?: string | null;
+      }[]
     | null;
+  subject: string;
+  to: string;
+  html: string;
   updatedAt: string;
+  createdAt: string;
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "petitions".
+ * via the `definition` "broadcasts".
  */
-export interface Petition {
+export interface Broadcast {
   id: number;
   name: string;
-  status?: ('draft' | 'published') | null;
-  slug: string;
-  publishedAt?: string | null;
-  headline?: string | null;
-  content?: LexicalRichText<LexicalNodes_A61051A9> | null;
+  status?: ('draft' | 'scheduled' | 'sending' | 'sent' | 'cancelled' | 'failed') | null;
   /**
-   * Who or what is this petition addressed to?
+   * When the broadcast will start sending.
    */
-  target?: string | null;
+  scheduledAt?: string | null;
   /**
-   * What is this petition asking for or demanding?
+   * When every email has been queued.
    */
-  ask?: string | null;
+  sentAt?: string | null;
+  fromName: string;
   /**
-   * The target number of signatures for this petition.
+   * The from address is set in the email configuration.
    */
-  goal?: number | null;
-  legend?: string | null;
+  fromAddress: string;
+  replyTo?: string | null;
   /**
-   * Configure the fields to be included in the contact form.
+   * Choose how to segment the recipients of this broadcast.
    */
-  contactFields?:
-    | (
-        | Email
-        | EmailOptIn
-        | FirstName
-        | LastName
-        | MobileNumber
-        | MobileOptIn
-        | Address
-        | City
-        | State
-        | Zip
-        | Country
-      )[]
-    | null;
-  submitButtonLabel?: string | null;
+  to?: ('all' | 'tags') | null;
   /**
-   * Choose whether to display an on-page message or redirect to a different page after they sign the petition.
-   */
-  confirmationType?: ('message' | 'redirect') | null;
-  confirmationMessage?: LexicalRichText<LexicalNodes_A61051A9> | null;
-  /**
-   * A path on this site, such as /thank-you, or a full URL.
-   */
-  url?: string | null;
-  /**
-   * Tag all contacts who sign this petition with these tags.
+   * Select one or more tags to send this broadcast to contacts with any of the selected tags who have opted in to receive emails.
    */
   tags?: (number | Tag)[] | null;
-  autoresponse: {
-    enabled?: boolean | null;
-    fromName: string;
-    /**
-     * The from address is set in the email configuration.
-     */
-    fromAddress: string;
-    replyTo?: string | null;
-    subject?: string | null;
-    previewText?: string | null;
-    content?: LexicalRichText<LexicalNodes_A61051A9> | null;
-  };
-  petitionSignatures?: {
-    docs?: (number | PetitionSignature)[];
+  subject: string;
+  previewText?: string | null;
+  content?: LexicalRichText<LexicalNodes_A61051A9> | null;
+  emails?: {
+    docs?: (number | Email1)[];
     hasNextPage?: boolean;
     totalDocs?: number;
+  };
+  meta?: {
+    contactsCount?: number | null;
+    processedCount?: number | null;
+    /**
+     * Used for cursor-based pagination during batch processing
+     */
+    lastProcessedContactId?: string | null;
   };
   createdBy?: {
     relationTo: 'users';
@@ -1280,6 +1288,16 @@ export interface Petition {
     relationTo: 'users';
     value: number | User;
   } | null;
+  updatedAt: string;
+  createdAt: string;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "emailUnsubscribeTokens".
+ */
+export interface EmailUnsubscribeToken {
+  id: string;
+  emailId?: (number | null) | Email1;
   updatedAt: string;
   createdAt: string;
 }
@@ -1638,6 +1656,8 @@ export interface ContactsSelect<T extends boolean = true> {
   zip?: T;
   country?: T;
   formSubmissions?: T;
+  petitionSignatures?: T;
+  letterSubmissions?: T;
   createdBy?: T;
   updatedBy?: T;
   updatedAt?: T;
@@ -1648,15 +1668,15 @@ export interface ContactsSelect<T extends boolean = true> {
  * via the `definition` "broadcasts_select".
  */
 export interface BroadcastsSelect<T extends boolean = true> {
+  name?: T;
   status?: T;
   scheduledAt?: T;
   sentAt?: T;
-  name?: T;
   fromName?: T;
   fromAddress?: T;
+  replyTo?: T;
   to?: T;
   tags?: T;
-  replyTo?: T;
   subject?: T;
   previewText?: T;
   content?: T;
@@ -2318,6 +2338,7 @@ export interface CollectionQueryWidget {
     relatedCollection:
       | 'media'
       | 'pages'
+      | 'tags'
       | 'contacts'
       | 'broadcasts'
       | 'emails'
@@ -2347,7 +2368,18 @@ export interface CollectionQueryWidget {
 export interface ActivityWidget {
   data?: {
     excludedCollections?:
-      | ('media' | 'pages' | 'contacts' | 'broadcasts' | 'emails' | 'forms' | 'petitions' | 'letters' | 'users')[]
+      | (
+          | 'media'
+          | 'pages'
+          | 'tags'
+          | 'contacts'
+          | 'broadcasts'
+          | 'emails'
+          | 'forms'
+          | 'petitions'
+          | 'letters'
+          | 'users'
+        )[]
       | null;
   };
   width: 'small' | 'medium' | 'large' | 'x-large' | 'full';

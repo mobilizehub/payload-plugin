@@ -2,6 +2,8 @@ import type { CollectionConfig, Field } from 'payload'
 
 import iso from 'i18n-iso-countries'
 
+import type { MobilizehubPluginConfig } from '../../types/index.js'
+
 import { authenticated } from '../../access/authenticated.js'
 import { type CollectionSlugOverrides, getCollectionSlugs } from '../../utils/collection-slugs.js'
 
@@ -35,8 +37,10 @@ const countryOptions = Object.entries(iso.getNames('en', { select: 'official' })
  * ```
  */
 export const generateContactsCollection = (
-  contactsConfig: CollectionSlugOverrides,
+  contactsConfig: CollectionSlugOverrides & Pick<MobilizehubPluginConfig, 'letters' | 'petitions'>,
 ): CollectionConfig => {
+  const slugs = getCollectionSlugs(contactsConfig)
+
   const defaultFields: Field[] = [
     {
       name: 'tags',
@@ -45,7 +49,7 @@ export const generateContactsCollection = (
         position: 'sidebar',
       },
       hasMany: true,
-      relationTo: getCollectionSlugs(contactsConfig).tags,
+      relationTo: slugs.tags,
     },
     {
       type: 'tabs',
@@ -119,32 +123,43 @@ export const generateContactsCollection = (
               name: 'formSubmissions',
               type: 'join',
               admin: {
-                description: 'Form submissions made by this contact',
+                description: 'Forms this contact has submitted.',
               },
-              collection: getCollectionSlugs(contactsConfig).formSubmissions,
+              collection: slugs.formSubmissions,
               label: 'Form submissions',
               on: 'contact',
             },
+            ...(contactsConfig.petitions !== false
+              ? [
+                  {
+                    name: 'petitionSignatures',
+                    type: 'join',
+                    admin: {
+                      description: 'Petitions this contact has signed.',
+                    },
+                    collection: slugs.petitionSignatures,
+                    label: 'Petition signatures',
+                    on: 'contact',
+                  } satisfies Field,
+                ]
+              : []),
+            ...(contactsConfig.letters !== false
+              ? [
+                  {
+                    name: 'letterSubmissions',
+                    type: 'join',
+                    admin: {
+                      description: 'Letters this contact has sent.',
+                    },
+                    collection: slugs.letterSubmissions,
+                    label: 'Letter submissions',
+                    on: 'contact',
+                  } satisfies Field,
+                ]
+              : []),
           ],
           label: 'Submissions',
         },
-        /**
-         * @todo Enable transactions relationship when transactions collection is available.
-         */
-        // {
-        //   fields: [
-        //     {
-        //       name: 'transactions',
-        //       type: 'join',
-        //       admin: {
-        //         description: 'Transactions made by this contact',
-        //       },
-        //       collection: 'transactions',
-        //       on: 'contact',
-        //     },
-        //   ],
-        //   label: 'Transactions',
-        // },
       ],
     },
   ]
@@ -153,7 +168,7 @@ export const generateContactsCollection = (
     // Payload 4 keeps version history by default; these records don't need it.
     versions: false,
     ...(contactsConfig.contactsOverrides || {}),
-    slug: getCollectionSlugs(contactsConfig).contacts,
+    slug: slugs.contacts,
     access: {
       read: authenticated,
       ...(contactsConfig.contactsOverrides?.access || {}),
