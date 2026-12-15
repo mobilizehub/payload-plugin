@@ -57,23 +57,19 @@ export const createAutoresponseFields = ({
       name: 'replyTo',
       type: 'text',
       label: 'Reply to',
-      localized: true,
     },
     {
       name: 'subject',
       type: 'text',
-      localized: true,
     },
     {
       name: 'previewText',
       type: 'text',
       label: 'Preview text',
-      localized: true,
     },
     {
       name: 'content',
       type: 'richText',
-      localized: true,
     },
   ],
 })

@@ -50,7 +50,6 @@ export const createConfirmationFields = ({ action }: CreateConfirmationFieldsOpt
       condition: (_, siblingData) => siblingData?.confirmationType === 'message',
     },
     label: 'Confirmation message',
-    localized: true,
   },
   {
     name: 'url',

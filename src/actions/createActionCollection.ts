@@ -88,7 +88,6 @@ export const createActionCollection = ({
           {
             name: 'legend',
             type: 'text',
-            localized: true,
           },
           createContactFieldsConfig(),
           {
@@ -96,7 +95,6 @@ export const createActionCollection = ({
             type: 'text',
             ...(submitButtonLabel ? { defaultValue: submitButtonLabel } : {}),
             label: 'Submit button label',
-            localized: true,
           },
           ...createConfirmationFields({ action: actionPhrase }),
           {
