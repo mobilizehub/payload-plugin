@@ -93,7 +93,6 @@ export const generateBroadcastsCollection = (broadcastsConfig: MobilizehubPlugin
         position: 'sidebar',
       },
       label: 'Reply to',
-      localized: true,
     },
     {
       name: 'to',
@@ -136,20 +135,17 @@ export const generateBroadcastsCollection = (broadcastsConfig: MobilizehubPlugin
             {
               name: 'subject',
               type: 'text',
-              localized: true,
               required: true,
             },
             {
               name: 'previewText',
               type: 'text',
               label: 'Preview text',
-              localized: true,
             },
             {
               name: 'content',
               type: 'richText',
               label: 'Content',
-              localized: true,
             },
           ],
           label: 'Content',
