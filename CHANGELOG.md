@@ -1,5 +1,11 @@
 # @mobilizehub/payload-plugin
 
+## 0.17.1
+
+### Patch Changes
+
+- 9e15e37: Require `payload@^4.0.0-beta.15`, which includes critical security fixes.
+
 ## 0.17.0
 
 ### Minor Changes
