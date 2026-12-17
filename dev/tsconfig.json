@@ -21,7 +21,8 @@
       "payload-plugin/client": ["../src/exports/client.ts"],
       "payload-plugin/collections": ["../src/exports/collections.ts"],
       "payload-plugin/react": ["../src/react/index.ts"],
-      "payload-plugin/rsc": ["../src/exports/rsc.ts"]
+      "payload-plugin/rsc": ["../src/exports/rsc.ts"],
+      "payload-plugin/stripe": ["../src/stripe/index.ts"]
     },
     "noEmit": true,
     "emitDeclarationOnly": false

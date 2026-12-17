@@ -9,6 +9,7 @@ const actionCollections = [
   { slug: 'petitions', label: 'Petitions' },
   { slug: 'letters', label: 'Letters' },
   { slug: 'forms', label: 'Forms' },
+  { slug: 'fundraisers', label: 'Fundraisers' },
 ] as const
 
 export default async function HomePage() {
