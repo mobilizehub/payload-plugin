@@ -13,6 +13,7 @@ import { generateLettersCollection } from './collections/letters/generateLetters
 import { generatePetitionSignaturesCollection } from './collections/petition-signatures/generatePetitionSignaturesCollection.js'
 import { generatePetitionsCollection } from './collections/petitions/generatePetitionsCollection.js'
 import { generateTagsCollection } from './collections/tags/generateTagsCollection.js'
+import { generateTransactionsCollection } from './collections/transactions/generateTransactionsCollection.js'
 import { generateUnsubscribeTokensCollection } from './collections/unsubscribe-tokens/generateUnsubscribeTokens.js'
 import {
   broadcastAudienceHandler,
@@ -60,6 +61,9 @@ export const mobilizehubPlugin =
             generateLetterSubmissionsCollection(pluginOptions),
             generateLettersCollection(pluginOptions),
           ]
+        : []),
+      ...(pluginOptions.payments
+        ? [generateTransactionsCollection({ ...pluginOptions, payments: pluginOptions.payments })]
         : []),
     )
 

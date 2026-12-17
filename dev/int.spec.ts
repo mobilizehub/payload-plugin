@@ -1082,3 +1082,132 @@ describe('Plugin integration tests', () => {
     })
   })
 })
+
+describe('transactions', () => {
+  const staff = async () => {
+    const {
+      docs: [user],
+    } = await payload.find({ collection: 'users', limit: 1, overrideAccess: true })
+
+    return user
+  }
+
+  const createContact = () =>
+    payload.create({
+      collection: 'contacts',
+      data: { email: `payer-${Date.now()}-${Math.random()}@example.com` },
+      overrideAccess: true,
+    })
+
+  it('the plugin records a payment, and it shows on the contact', async () => {
+    const contact = await createContact()
+    const paymentIntent = `pi_test_${Date.now()}`
+
+    const transaction = await payload.create({
+      collection: 'transactions',
+      data: {
+        amount: 2500,
+        contact: contact.id,
+        currency: 'NZD',
+        stripePaymentIntentId: paymentIntent,
+      },
+      overrideAccess: true,
+    })
+
+    expect(transaction).toMatchObject({
+      frequency: 'one-off',
+      source: 'stripe',
+      status: 'succeeded',
+    })
+
+    const withPayments = await payload.findByID({
+      id: contact.id,
+      collection: 'contacts',
+      overrideAccess: true,
+    })
+
+    expect(withPayments.transactions?.docs?.map((t) => (typeof t === 'object' ? t.id : t))).toEqual(
+      [transaction.id],
+    )
+  })
+
+  it('fetches the currency whenever an amount is selected, as the admin list does', async () => {
+    const transaction = await payload.create({
+      collection: 'transactions',
+      data: { amount: 1500, currency: 'NZD' },
+      overrideAccess: true,
+    })
+
+    const found = await payload.findByID({
+      id: transaction.id,
+      collection: 'transactions',
+      overrideAccess: true,
+      select: { amount: true },
+    })
+
+    expect(found).toMatchObject({ amount: 1500, currency: 'NZD' })
+  })
+
+  it('staff cannot set a contact\'s Stripe customer', async () => {
+    const contact = await createContact()
+
+    await payload.update({
+      id: contact.id,
+      collection: 'contacts',
+      data: { stripeCustomerId: 'cus_forged' },
+      overrideAccess: false,
+      user: await staff(),
+    })
+
+    const after = await payload.findByID({ id: contact.id, collection: 'contacts', overrideAccess: true })
+
+    expect(after.stripeCustomerId).toBeFalsy()
+  })
+
+  it('refuses a second transaction for the same PaymentIntent', async () => {
+    const paymentIntent = `pi_test_dup_${Date.now()}`
+    const data = { amount: 1000, currency: 'NZD', stripePaymentIntentId: paymentIntent }
+
+    await payload.create({ collection: 'transactions', data, overrideAccess: true })
+
+    await expect(
+      payload.create({ collection: 'transactions', data, overrideAccess: true }),
+    ).rejects.toThrow()
+  })
+
+  it('staff can read transactions but not create, edit or delete them', async () => {
+    const user = await staff()
+    const transaction = await payload.create({
+      collection: 'transactions',
+      data: { amount: 500, currency: 'NZD' },
+      overrideAccess: true,
+    })
+
+    await expect(
+      payload.findByID({ id: transaction.id, collection: 'transactions', overrideAccess: false, user }),
+    ).resolves.toMatchObject({ id: transaction.id })
+
+    await expect(
+      payload.create({
+        collection: 'transactions',
+        data: { amount: 500, currency: 'NZD' },
+        overrideAccess: false,
+        user,
+      }),
+    ).rejects.toThrow()
+
+    await expect(
+      payload.update({
+        id: transaction.id,
+        collection: 'transactions',
+        data: { amount: 1 },
+        overrideAccess: false,
+        user,
+      }),
+    ).rejects.toThrow()
+
+    await expect(
+      payload.delete({ id: transaction.id, collection: 'transactions', overrideAccess: false, user }),
+    ).rejects.toThrow()
+  })
+})

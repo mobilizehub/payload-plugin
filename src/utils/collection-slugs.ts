@@ -18,6 +18,7 @@ export type CollectionSlugOverrides = Partial<
     | 'petitionSignaturesOverrides'
     | 'petitionsOverrides'
     | 'tagsOverrides'
+    | 'transactionsOverrides'
   >
 >
 
@@ -33,6 +34,7 @@ export type CollectionSlugs = {
   petitions: CollectionSlug
   petitionSignatures: CollectionSlug
   tags: CollectionSlug
+  transactions: CollectionSlug
 }
 
 /**
@@ -56,5 +58,6 @@ export function getCollectionSlugs(config: CollectionSlugOverrides): CollectionS
     petitions: config.petitionsOverrides?.slug || 'petitions',
     petitionSignatures: config.petitionSignaturesOverrides?.slug || 'petitionSignatures',
     tags: config.tagsOverrides?.slug || 'tags',
+    transactions: config.transactionsOverrides?.slug || 'transactions',
   }
 }

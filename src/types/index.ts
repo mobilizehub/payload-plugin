@@ -300,4 +300,8 @@ export type MobilizehubPluginConfig = {
    * Overrides for the tags collection
    */
   tagsOverrides?: CollectionOverride
+  /**
+   * Overrides for the transactions collection. Only used when payments are on.
+   */
+  transactionsOverrides?: CollectionOverride
 }

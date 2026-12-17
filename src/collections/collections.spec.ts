@@ -18,6 +18,7 @@ import { generateContactsCollection } from './contacts/generateContactsCollectio
 import { generateEmailsCollection } from './emails/generateEmailsCollection.js'
 import { generateFormSubmissionsCollection } from './form-submissions/generateFormSubmissionsCollection.js'
 import { generateTagsCollection } from './tags/generateTagsCollection.js'
+import { generateTransactionsCollection } from './transactions/generateTransactionsCollection.js'
 
 process.env.PAYLOAD_SECRET = 'test-secret'
 
@@ -39,9 +40,14 @@ const renamed = {
   formSubmissionsOverrides: { slug: 'mh-form-submissions' },
   lettersOverrides: { slug: 'mh-letters' },
   letterSubmissionsOverrides: { slug: 'mh-letter-submissions' },
+  payments: {
+    currencies: [{ code: 'NZD', decimals: 2, label: 'NZ Dollar', symbol: '$' }],
+    stripe: { secretKey: 'sk_test_123' },
+  },
   petitionSignaturesOverrides: { slug: 'mh-petition-signatures' },
   petitionsOverrides: { slug: 'mh-petitions' },
   tagsOverrides: { slug: 'mh-tags' },
+  transactionsOverrides: { slug: 'mh-transactions' },
 } as unknown as MobilizehubPluginConfig
 
 const defaultSlugs = Object.values(getCollectionSlugs({})).filter(
@@ -134,6 +140,70 @@ describe('collection config', () => {
 
     expect(joins({})).toEqual(['formSubmissions', 'petitionSignatures', 'letterSubmissions'])
     expect(joins({ letters: false, petitions: false })).toEqual(['formSubmissions'])
+  })
+})
+
+describe('transactions', () => {
+  const payments = {
+    currencies: [{ code: 'NZD', decimals: 2, label: 'NZ Dollar', symbol: '$' }],
+    stripe: { secretKey: 'sk_live_123' },
+  }
+  const collection = generateTransactionsCollection({ email: () => email, payments })
+  const flatten = (fields: Field[]): Field[] =>
+    fields.flatMap((f) => ('fields' in f && !('name' in f) ? flatten(f.fields) : [f]))
+  const field = (name: string) =>
+    flatten(collection.fields).find((f) => 'name' in f && f.name === name)
+  const user = { req: { user: { id: 1 } } } as never
+
+  it('lets staff read transactions but never write them', () => {
+    expect(collection.access?.read?.(user)).toBe(true)
+    expect(collection.access?.read?.({ req: { user: null } } as never)).toBe(false)
+    expect(collection.access?.create?.(user)).toBe(false)
+    expect(collection.access?.update?.(user)).toBe(false)
+    expect(collection.access?.delete?.(user)).toBe(false)
+  })
+
+  it('keeps one transaction per PaymentIntent and per invoice', () => {
+    for (const name of ['stripePaymentIntentId', 'stripeInvoiceId']) {
+      const f = field(name)
+      expect(f && 'unique' in f && f.unique).toBe(true)
+    }
+  })
+
+  it('links Stripe IDs to the Dashboard in the mode of the key', () => {
+    const f = field('stripePaymentIntentId')
+    const components = f && 'admin' in f ? f.admin?.components : undefined
+
+    expect(components).toMatchObject({
+      Field: {
+        clientProps: { mode: 'live' },
+        path: '@mobilizehub/payload-plugin/client#StripeLinkField',
+      },
+    })
+  })
+
+  it('is only added, with the Payments tab on contacts, when payments are on', async () => {
+    const build = (options: MobilizehubPluginConfig) =>
+      buildConfig({
+        collections: [{ slug: 'users', auth: true, fields: [] }],
+        db: sqliteAdapter({ client: { url: 'file::memory:' } }),
+        editor: lexicalEditor(),
+        plugins: [mobilizehubPlugin(options)],
+        secret: 'test-secret',
+      })
+    const tabsOf = (config: Awaited<ReturnType<typeof build>>) =>
+      config.collections
+        .find((c) => c.slug === 'contacts')
+        ?.fields.find((f): f is TabsField => f.type === 'tabs')
+        ?.tabs.map((t) => t.label)
+
+    const off = await build({ email: () => email })
+    const on = await build({ email: () => email, payments })
+
+    expect(off.collections.map((c) => c.slug)).not.toContain('transactions')
+    expect(tabsOf(off)).not.toContain('Payments')
+    expect(on.collections.map((c) => c.slug)).toContain('transactions')
+    expect(tabsOf(on)).toContain('Payments')
   })
 })
 

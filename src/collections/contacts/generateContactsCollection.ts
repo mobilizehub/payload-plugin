@@ -6,6 +6,7 @@ import type { MobilizehubPluginConfig } from '../../types/index.js'
 
 import { authenticated } from '../../access/authenticated.js'
 import { type CollectionSlugOverrides, getCollectionSlugs } from '../../utils/collection-slugs.js'
+import { stripeIdField } from '../transactions/generateTransactionsCollection.js'
 
 /**
  * Generates country options for the country select field.
@@ -37,7 +38,8 @@ const countryOptions = Object.entries(iso.getNames('en', { select: 'official' })
  * ```
  */
 export const generateContactsCollection = (
-  contactsConfig: CollectionSlugOverrides & Pick<MobilizehubPluginConfig, 'letters' | 'petitions'>,
+  contactsConfig: CollectionSlugOverrides &
+    Pick<MobilizehubPluginConfig, 'letters' | 'payments' | 'petitions'>,
 ): CollectionConfig => {
   const slugs = getCollectionSlugs(contactsConfig)
 
@@ -160,6 +162,30 @@ export const generateContactsCollection = (
           ],
           label: 'Submissions',
         },
+        ...(contactsConfig.payments
+          ? [
+              {
+                fields: [
+                  stripeIdField(contactsConfig.payments, {
+                    name: 'stripeCustomerId',
+                    // Only the plugin sets it, from Stripe.
+                    access: { create: () => false, update: () => false },
+                    label: 'Stripe customer',
+                  }),
+                  {
+                    name: 'transactions',
+                    type: 'join',
+                    admin: {
+                      defaultColumns: ['id', 'amount', 'status', 'source', 'createdAt'],
+                    },
+                    collection: slugs.transactions,
+                    on: 'contact',
+                  } satisfies Field,
+                ],
+                label: 'Payments',
+              },
+            ]
+          : []),
       ],
     },
   ]

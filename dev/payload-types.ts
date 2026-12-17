@@ -162,6 +162,7 @@ export type LexicalNodes_A61051A9 =
       | 'petitions'
       | 'letterSubmissions'
       | 'letters'
+      | 'transactions'
       | 'payload-kv'
       | 'users'
       | 'payload-jobs'
@@ -206,6 +207,7 @@ export interface Config {
     petitions: Petition;
     letterSubmissions: LetterSubmission;
     letters: Letter;
+    transactions: Transaction;
     'payload-kv': PayloadKv;
     users: User;
     'payload-jobs': PayloadJob;
@@ -219,6 +221,7 @@ export interface Config {
       formSubmissions: 'formSubmissions';
       petitionSignatures: 'petitionSignatures';
       letterSubmissions: 'letterSubmissions';
+      transactions: 'transactions';
     };
     broadcasts: {
       emails: 'emails';
@@ -247,6 +250,7 @@ export interface Config {
     petitions: PetitionsSelect<false> | PetitionsSelect<true>;
     letterSubmissions: LetterSubmissionsSelect<false> | LetterSubmissionsSelect<true>;
     letters: LettersSelect<false> | LettersSelect<true>;
+    transactions: TransactionsSelect<false> | TransactionsSelect<true>;
     'payload-kv': PayloadKvSelect<false> | PayloadKvSelect<true>;
     users: UsersSelect<false> | UsersSelect<true>;
     'payload-jobs': PayloadJobsSelect<false> | PayloadJobsSelect<true>;
@@ -737,6 +741,18 @@ export interface Contact {
    */
   letterSubmissions?: {
     docs?: (number | LetterSubmission)[];
+    hasNextPage?: boolean;
+    totalDocs?: number;
+  };
+  /**
+   * This contact's customer in Stripe, reused for each payment.
+   */
+  stripeCustomerId?: string | null;
+  /**
+   * Payments from this contact.
+   */
+  transactions?: {
+    docs?: (number | Transaction)[];
     hasNextPage?: boolean;
     totalDocs?: number;
   };
@@ -1293,6 +1309,54 @@ export interface Broadcast {
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "transactions".
+ */
+export interface Transaction {
+  id: number;
+  contact?: (number | null) | Contact;
+  status: 'succeeded' | 'refunded';
+  source: 'stripe' | 'manual';
+  createdAt: string;
+  amount: number;
+  /**
+   * ISO 4217 code, such as NZD.
+   */
+  currency: string;
+  frequency: 'one-off' | 'monthly' | 'yearly';
+  amountRefunded?: number | null;
+  stripePaymentIntentId?: string | null;
+  /**
+   * Subscription payments only.
+   */
+  stripeInvoiceId?: string | null;
+  stripeSubscriptionId?: string | null;
+  stripeCheckoutSessionId?: string | null;
+  /**
+   * The details the contact submitted.
+   */
+  data?:
+    | {
+        [k: string]: unknown;
+      }
+    | unknown[]
+    | string
+    | number
+    | boolean
+    | null;
+  /**
+   * Each change to this transaction and the event that caused it.
+   */
+  activity?:
+    | {
+        type: string;
+        timestamp: string;
+        id?: string | null;
+      }[]
+    | null;
+  updatedAt: string;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "emailUnsubscribeTokens".
  */
 export interface EmailUnsubscribeToken {
@@ -1488,6 +1552,10 @@ export interface PayloadLockedDocument {
         value: number | Letter;
       } | null)
     | ({
+        relationTo: 'transactions';
+        value: number | Transaction;
+      } | null)
+    | ({
         relationTo: 'users';
         value: number | User;
       } | null);
@@ -1658,6 +1726,8 @@ export interface ContactsSelect<T extends boolean = true> {
   formSubmissions?: T;
   petitionSignatures?: T;
   letterSubmissions?: T;
+  stripeCustomerId?: T;
+  transactions?: T;
   createdBy?: T;
   updatedBy?: T;
   updatedAt?: T;
@@ -2156,6 +2226,33 @@ export interface LettersSelect<T extends boolean = true> {
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "transactions_select".
+ */
+export interface TransactionsSelect<T extends boolean = true> {
+  contact?: T;
+  status?: T;
+  source?: T;
+  createdAt?: T;
+  amount?: T;
+  currency?: T;
+  frequency?: T;
+  amountRefunded?: T;
+  stripePaymentIntentId?: T;
+  stripeInvoiceId?: T;
+  stripeSubscriptionId?: T;
+  stripeCheckoutSessionId?: T;
+  data?: T;
+  activity?:
+    | T
+    | {
+        type?: T;
+        timestamp?: T;
+        id?: T;
+      };
+  updatedAt?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "payload-kv_select".
  */
 export interface PayloadKvSelect<T extends boolean = true> {
@@ -2345,6 +2442,7 @@ export interface CollectionQueryWidget {
       | 'forms'
       | 'petitions'
       | 'letters'
+      | 'transactions'
       | 'users';
     where?:
       | {
@@ -2378,6 +2476,7 @@ export interface ActivityWidget {
           | 'forms'
           | 'petitions'
           | 'letters'
+          | 'transactions'
           | 'users'
         )[]
       | null;
