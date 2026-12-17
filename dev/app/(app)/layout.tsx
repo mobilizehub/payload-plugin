@@ -1,7 +1,9 @@
 import React from 'react'
 
+import { Link } from './_components/Link.js'
+
 /**
- * Root layout for the non-admin dev pages.
+ * Root layout for the public dev site.
  *
  * The admin panel has its own root layout under `(payload)`, so this group keeps
  * Payload's global styles out of the public pages.
@@ -11,13 +13,20 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
     <html lang="en">
       <body
         style={{
-          backgroundColor: '#f4f4f4',
-          fontFamily: 'Arial, sans-serif',
-          margin: 0,
-          padding: '40px 20px',
+          fontFamily: 'system-ui, sans-serif',
+          margin: '0 auto',
+          maxWidth: 720,
+          padding: 20,
         }}
       >
-        {children}
+        <nav style={{ display: 'flex', gap: 16 }}>
+          <Link href="/">Home</Link>
+          <Link href="/about">About</Link>
+          <Link href="/admin" style={{ marginLeft: 'auto' }}>
+            Admin
+          </Link>
+        </nav>
+        <main>{children}</main>
       </body>
     </html>
   )
