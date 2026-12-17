@@ -26,6 +26,7 @@ import { letterSubmissionHandler } from './endpoints/letterSubmissionHandler.js'
 import { petitionSignatureHandler } from './endpoints/petitionSignatureHandler.js'
 import { sendBroadcastHandler } from './endpoints/sendBroadcastHandler.js'
 import { sendTestEmailHandler } from './endpoints/sendTestBroadcastHandler.js'
+import { stripeWebhookHandler } from './endpoints/stripeWebhookHandler.js'
 import { unsubscribeHandler } from './endpoints/unsubscribeHandler.js'
 import { createSendBroadcastsTask } from './tasks/sendBroadcastsTask.js'
 import { createSendEmailTask } from './tasks/sendEmailTask.js'
@@ -123,6 +124,14 @@ export const mobilizehubPlugin =
         handler: petitionSignatureHandler(pluginOptions),
         method: 'post',
         path: '/petitions.createSignature',
+      })
+    }
+
+    if (pluginOptions.payments) {
+      endpoints.push({
+        handler: stripeWebhookHandler(pluginOptions.payments),
+        method: 'post',
+        path: '/webhooks/stripe',
       })
     }
 

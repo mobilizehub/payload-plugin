@@ -1,7 +1,7 @@
 import { mobilizehubPlugin } from 'payload-plugin'
 import { resendAdapter } from 'payload-plugin/adapters'
 
-import { CONSTS } from './consts.js'
+import { CONSTS, STRIPE_TEST_WEBHOOK_SECRET } from './consts.js'
 import { testEmailAdapter } from './helpers/recordingEmailAdapter.js'
 import { renderEmailTemplate } from './helpers/renderEmailTemplate.js'
 
@@ -26,7 +26,7 @@ export const mobilizehub = mobilizehubPlugin({
     currencies: [{ code: 'NZD', decimals: 2, label: 'NZ Dollar', symbol: '$' }],
     stripe:
       process.env.VITEST || !process.env.STRIPE_SECRET_KEY
-        ? { secretKey: 'sk_test_unset', webhookSecret: 'whsec_unset' }
+        ? { secretKey: 'sk_test_unset', webhookSecret: STRIPE_TEST_WEBHOOK_SECRET }
         : {
             secretKey: process.env.STRIPE_SECRET_KEY,
             webhookSecret: process.env.STRIPE_WEBHOOK_SECRET,

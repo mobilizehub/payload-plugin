@@ -16,11 +16,14 @@ import { formSubmissionHandler } from '../src/endpoints/formSubmissionHandler.js
 import { letterSubmissionHandler } from '../src/endpoints/letterSubmissionHandler.js'
 import { petitionSignatureHandler } from '../src/endpoints/petitionSignatureHandler.js'
 import { sendBroadcastHandler } from '../src/endpoints/sendBroadcastHandler.js'
+import { stripeWebhookHandler } from '../src/endpoints/stripeWebhookHandler.js'
 import { unsubscribeHandler } from '../src/endpoints/unsubscribeHandler.js'
+import { stripeEventHandlers } from '../src/payments/stripe/webhook.js'
 import { createSendBroadcastsTask } from '../src/tasks/sendBroadcastsTask.js'
 import { createSendEmailTask } from '../src/tasks/sendEmailTask.js'
 import { generateUnsubscribeToken } from '../src/utils/unsubscribe-token.js'
 import { sentEmails } from './helpers/recordingEmailAdapter.js'
+import { signedStripeRequest, stripeEvent } from './helpers/stripeEvents.js'
 
 let payload: Payload
 let config: SanitizedConfig
@@ -1209,5 +1212,73 @@ describe('transactions', () => {
     await expect(
       payload.delete({ id: transaction.id, collection: 'transactions', overrideAccess: false, user }),
     ).rejects.toThrow()
+  })
+})
+
+describe('Stripe webhook', () => {
+  const webhook = () => {
+    const endpoint = config.endpoints.find(
+      (e) => e.path === '/webhooks/stripe' && e.method === 'post',
+    )
+
+    if (!endpoint) {
+      throw new Error('Stripe webhook endpoint is not registered')
+    }
+
+    return endpoint.handler
+  }
+
+  const succeeded = () =>
+    stripeEvent('payment_intent.succeeded', { id: 'pi_test_webhook', object: 'payment_intent' })
+
+  it('accepts a genuine event', async () => {
+    const response = await webhook()(await signedStripeRequest(payload, succeeded()))
+
+    expect(response.status).toBe(200)
+  })
+
+  it('rejects an event signed with another secret', async () => {
+    const response = await webhook()(
+      await signedStripeRequest(payload, succeeded(), { secret: 'whsec_forged' }),
+    )
+
+    expect(response.status).toBe(400)
+  })
+
+  it('rejects an unsigned request', async () => {
+    const req = await signedStripeRequest(payload, succeeded())
+    req.headers.delete('stripe-signature')
+
+    expect((await webhook()(req)).status).toBe(400)
+  })
+
+  it('rejects an event whose body was changed after signing', async () => {
+    const req = await signedStripeRequest(payload, succeeded())
+    const body = await req.text!()
+    req.text = () => Promise.resolve(body.replace('pi_test_webhook', 'pi_test_changed'))
+
+    expect((await webhook()(req)).status).toBe(400)
+  })
+
+  it("passes on a handler's request to redeliver, and fails when a handler throws", async () => {
+    try {
+      stripeEventHandlers['payment_intent.succeeded'] = () =>
+        Promise.resolve({ code: 'NOT_READY', message: 'Too early', status: 503 })
+      expect((await webhook()(await signedStripeRequest(payload, succeeded()))).status).toBe(503)
+
+      stripeEventHandlers['payment_intent.succeeded'] = () => Promise.reject(new Error('boom'))
+      expect((await webhook()(await signedStripeRequest(payload, succeeded()))).status).toBe(500)
+    } finally {
+      delete stripeEventHandlers['payment_intent.succeeded']
+    }
+  })
+
+  it('fails, so Stripe retries, until the webhook secret is set', async () => {
+    const handler = stripeWebhookHandler({
+      currencies: [],
+      stripe: { secretKey: 'sk_test_unset' },
+    })
+
+    expect((await handler(await signedStripeRequest(payload, succeeded()))).status).toBe(500)
   })
 })
