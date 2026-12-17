@@ -4,43 +4,8 @@ import type { MobilizehubPluginConfig } from '../../types/index.js'
 import type { ActionDefinition } from '../definitions.js'
 
 import { getCollectionSlugs } from '../../utils/collection-slugs.js'
+import { upsertContact } from '../../utils/contacts.js'
 import { relationID } from '../definitions.js'
-
-/**
- * Submission data keys that are copied onto the contact.
- */
-const CONTACT_FIELD_MAP = [
-  'email',
-  'emailOptIn',
-  'firstName',
-  'lastName',
-  'mobileNumber',
-  'mobileOptIn',
-  'address',
-  'city',
-  'state',
-  'zip',
-  'country',
-] as const
-
-type ContactFieldName = (typeof CONTACT_FIELD_MAP)[number]
-
-/**
- * Extracts contact-related fields from submission data.
- */
-function extractContactData(
-  submissionData: Record<string, unknown>,
-): Partial<Record<ContactFieldName, unknown>> {
-  const contactData: Partial<Record<ContactFieldName, unknown>> = {}
-
-  for (const field of CONTACT_FIELD_MAP) {
-    if (submissionData[field] !== undefined) {
-      contactData[field] = submissionData[field]
-    }
-  }
-
-  return contactData
-}
 
 /**
  * Creates the hook that processes a new submission for an action.
@@ -82,58 +47,15 @@ export const createProcessSubmissionHook = (
     }
 
     // Which part of processing is running, so a failure can be traced.
-    let step = 'finding the contact'
+    let step = 'creating or updating the contact'
 
     try {
-      const contactData = extractContactData(submissionData)
+      const contact = await upsertContact(req, contactsSlug, { ...submissionData, email })
+      const contactId = contact.id
 
-      const existingContactResult = await payload.find({
-        collection: contactsSlug,
-        limit: 1,
-        overrideAccess: true,
-        req,
-        where: { email: { equals: email } },
-      })
-
-      const existingContact = existingContactResult.docs[0] as { id: number | string } | undefined
-
-      let contactId: number | string
-
-      if (existingContact) {
-        // Merge data, without overwriting with empty values
-        const updateData: Record<string, unknown> = {}
-
-        for (const [key, value] of Object.entries(contactData)) {
-          if (value !== undefined && value !== null && value !== '') {
-            updateData[key] = value
-          }
-        }
-
-        step = 'updating the contact'
-
-        await payload.update({
-          id: existingContact.id,
-          collection: contactsSlug,
-          data: updateData,
-          overrideAccess: true,
-          req,
-        })
-
-        contactId = existingContact.id
-        logger.info(`Updated contact ${contactId} from ${submissionNoun}`)
-      } else {
-        step = 'creating the contact'
-
-        const newContact = await payload.create({
-          collection: contactsSlug,
-          data: contactData,
-          overrideAccess: true,
-          req,
-        })
-
-        contactId = newContact.id
-        logger.info(`Created contact ${contactId} from ${submissionNoun}`)
-      }
+      logger.info(
+        `${contact.created ? 'Created' : 'Updated'} contact ${contactId} from ${submissionNoun}`,
+      )
 
       const actionId = relationID(data[relationField])
 

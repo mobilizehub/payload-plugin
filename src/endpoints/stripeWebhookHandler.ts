@@ -1,6 +1,6 @@
 import type { PayloadHandler } from 'payload'
 
-import type { PaymentsConfig } from '../types/index.js'
+import type { PaymentsPluginConfig } from '../payments/types.js'
 
 import {
   handleStripeEvent,
@@ -17,8 +17,9 @@ import { ErrorCodes, errorResponse, successResponse } from '../utils/api-respons
  * the event it depends on.
  */
 export const stripeWebhookHandler =
-  (payments: PaymentsConfig): PayloadHandler =>
+  (pluginConfig: PaymentsPluginConfig): PayloadHandler =>
   async (req) => {
+    const { payments } = pluginConfig
     const { logger } = req.payload
     const { webhookSecret } = payments.stripe
 
@@ -45,7 +46,7 @@ export const stripeWebhookHandler =
     }
 
     try {
-      const result = await handleStripeEvent(event, { payments, req })
+      const result = await handleStripeEvent(event, { pluginConfig, req })
 
       if (result && result.status >= 400) {
         return errorResponse(

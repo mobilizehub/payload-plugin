@@ -5,6 +5,7 @@ import configPromise from '@payload-config'
 import { createPayloadRequest, getPayload } from 'payload'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 
+import type { PaymentsPluginConfig } from '../src/payments/types.js'
 import type { EmailMessage, MobilizehubPluginConfig } from '../src/types/index.js'
 
 import { MetricsCards } from '../src/components/broadcast-metrics-card.js'
@@ -1263,6 +1264,8 @@ describe('Stripe webhook', () => {
   })
 
   it("passes on a handler's request to redeliver, and fails when a handler throws", async () => {
+    const original = stripeEventHandlers['payment_intent.succeeded']
+
     try {
       stripeEventHandlers['payment_intent.succeeded'] = () =>
         Promise.resolve({ code: 'NOT_READY', message: 'Too early', status: 503 })
@@ -1271,15 +1274,14 @@ describe('Stripe webhook', () => {
       stripeEventHandlers['payment_intent.succeeded'] = () => Promise.reject(new Error('boom'))
       expect((await webhook()(await signedStripeRequest(payload, succeeded()))).status).toBe(500)
     } finally {
-      delete stripeEventHandlers['payment_intent.succeeded']
+      stripeEventHandlers['payment_intent.succeeded'] = original
     }
   })
 
   it('fails, so Stripe retries, until the webhook secret is set', async () => {
     const handler = stripeWebhookHandler({
-      currencies: [],
-      stripe: { secretKey: 'sk_test_unset' },
-    })
+      payments: { currencies: [], stripe: { secretKey: 'sk_test_unset' } },
+    } as PaymentsPluginConfig)
 
     expect((await handler(await signedStripeRequest(payload, succeeded()))).status).toBe(500)
   })
@@ -1508,5 +1510,137 @@ describe('starting a donation', () => {
     } finally {
       stripe.restore()
     }
+  })
+})
+
+describe('recording a donation', () => {
+  const webhook = () =>
+    config.endpoints.find((e) => e.path === '/webhooks/stripe' && e.method === 'post')!.handler
+
+  const deliver = async (event: Stripe.Event) =>
+    webhook()(await signedStripeRequest(payload, event))
+
+  const fundraiser = () =>
+    payload.create({
+      collection: 'fundraisers',
+      data: {
+        name: `Record ${Date.now()}`,
+        slug: `record-${Date.now()}-${Math.random().toString(36).slice(2)}`,
+        contactFields: [{ blockType: 'email', label: 'Email', required: true }],
+        currency: 'NZD',
+        status: 'published',
+      },
+      overrideAccess: true,
+    })
+
+  let sequence = 0
+
+  const succeeded = (metadata: Record<string, string>, extra: Record<string, unknown> = {}) =>
+    stripeEvent('payment_intent.succeeded', {
+      id: `pi_test_record_${Date.now()}_${++sequence}`,
+      amount: 2500,
+      amount_received: 2500,
+      created: Math.floor(Date.now() / 1000),
+      currency: 'nzd',
+      customer: `cus_test_${sequence}`,
+      metadata,
+      object: 'payment_intent',
+      status: 'succeeded',
+      ...extra,
+    })
+
+  const transactionsFor = async (paymentIntent: string) =>
+    (
+      await payload.find({
+        collection: 'transactions',
+        depth: 0,
+        overrideAccess: true,
+        where: { stripePaymentIntentId: { equals: paymentIntent } },
+      })
+    ).docs
+
+  it('creates the contact and a succeeded transaction', async () => {
+    const page = await fundraiser()
+    const email = `donor-${Date.now()}@example.com`
+    const event = succeeded({
+      contact_email: email,
+      contact_emailOptIn: 'true',
+      contact_firstName: 'Dana',
+      mobilizehub_fundraiser: String(page.id),
+    })
+
+    expect((await deliver(event)).status).toBe(200)
+
+    const [transaction] = await transactionsFor(event.data.object.id)
+    const {
+      docs: [contact],
+    } = await payload.find({
+      collection: 'contacts',
+      overrideAccess: true,
+      where: { email: { equals: email } },
+    })
+
+    expect(contact).toMatchObject({
+      emailOptIn: true,
+      firstName: 'Dana',
+      stripeCustomerId: event.data.object.customer,
+    })
+    expect(transaction).toMatchObject({
+      amount: 2500,
+      contact: contact.id,
+      currency: 'NZD',
+      frequency: 'one-off',
+      fundraiser: page.id,
+      source: 'stripe',
+      status: 'succeeded',
+    })
+  })
+
+  it('records a repeated event once, even when deliveries overlap', async () => {
+    const page = await fundraiser()
+    const event = succeeded({
+      contact_email: `repeat-${Date.now()}@example.com`,
+      mobilizehub_fundraiser: String(page.id),
+    })
+
+    const overlapping = await Promise.all([deliver(event), deliver(event)])
+    const again = await deliver(event)
+
+    expect([...overlapping, again].map((r) => r.status)).toEqual([200, 200, 200])
+
+    expect(await transactionsFor(event.data.object.id)).toHaveLength(1)
+  })
+
+  it('updates an existing contact rather than adding another', async () => {
+    const page = await fundraiser()
+    const existing = await payload.create({
+      collection: 'contacts',
+      data: { email: `known-${Date.now()}@example.com`, lastName: 'Kept' },
+      overrideAccess: true,
+    })
+
+    await deliver(
+      succeeded({
+        contact_email: existing.email,
+        contact_firstName: 'New',
+        mobilizehub_fundraiser: String(page.id),
+      }),
+    )
+
+    const { docs } = await payload.find({
+      collection: 'contacts',
+      overrideAccess: true,
+      where: { email: { equals: existing.email } },
+    })
+
+    expect(docs).toHaveLength(1)
+    expect(docs[0]).toMatchObject({ firstName: 'New', lastName: 'Kept' })
+  })
+
+  it("ignores payments a fundraiser didn't start", async () => {
+    const event = succeeded({ order: '123' })
+
+    expect((await deliver(event)).status).toBe(200)
+    expect(await transactionsFor(event.data.object.id)).toHaveLength(0)
   })
 })

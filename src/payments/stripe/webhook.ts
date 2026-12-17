@@ -2,12 +2,14 @@ import type { PayloadRequest } from 'payload'
 import type Stripe from 'stripe'
 
 import type { PaymentsConfig, WebhookResult } from '../../types/index.js'
+import type { PaymentsPluginConfig } from '../types.js'
 
+import { recordDonationPayment } from '../recordPayment.js'
 import { getStripe } from './client.js'
 
 type StripeEventHandler<T extends Stripe.Event.Type> = (args: {
   event: Extract<Stripe.Event, { type: T }>
-  payments: PaymentsConfig
+  pluginConfig: PaymentsPluginConfig
   req: PayloadRequest
 }) => Promise<void | WebhookResult>
 
@@ -15,7 +17,16 @@ type StripeEventHandler<T extends Stripe.Event.Type> = (args: {
  * The events the plugin acts on. Every other event is logged and ignored.
  * Connect Stripe (step 10) subscribes the webhook endpoint to exactly these.
  */
-export const stripeEventHandlers: { [T in Stripe.Event.Type]?: StripeEventHandler<T> } = {}
+export const stripeEventHandlers: { [T in Stripe.Event.Type]?: StripeEventHandler<T> } = {
+  'payment_intent.succeeded': async ({ event, pluginConfig, req }) => {
+    const result = await recordDonationPayment(pluginConfig, req, event.data.object)
+
+    req.payload.logger.info(
+      { paymentIntent: event.data.object.id, ...result },
+      result.recorded ? 'Donation recorded' : 'Payment not recorded',
+    )
+  },
+}
 
 /**
  * Thrown when a request isn't a genuine Stripe event: no signature, a body
@@ -67,7 +78,7 @@ export async function verifyStripeEvent(
  */
 export async function handleStripeEvent(
   event: Stripe.Event,
-  { payments, req }: { payments: PaymentsConfig; req: PayloadRequest },
+  { pluginConfig, req }: { pluginConfig: PaymentsPluginConfig; req: PayloadRequest },
 ): Promise<void | WebhookResult> {
   const handler = stripeEventHandlers[event.type] as StripeEventHandler<typeof event.type> | undefined
 
@@ -78,5 +89,5 @@ export async function handleStripeEvent(
 
   req.payload.logger.info({ id: event.id, type: event.type }, 'Stripe event received')
 
-  return handler({ event, payments, req })
+  return handler({ event, pluginConfig, req })
 }

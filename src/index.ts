@@ -135,7 +135,7 @@ export const mobilizehubPlugin =
 
     if (pluginOptions.payments) {
       endpoints.push({
-        handler: stripeWebhookHandler(pluginOptions.payments),
+        handler: stripeWebhookHandler({ ...pluginOptions, payments: pluginOptions.payments }),
         method: 'post',
         path: '/webhooks/stripe',
       })
