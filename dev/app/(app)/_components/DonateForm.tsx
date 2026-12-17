@@ -1,31 +1,21 @@
 'use client'
 
-import { Elements, PaymentElement } from '@stripe/react-stripe-js'
+import { PaymentElement } from '@stripe/react-stripe-js'
 import { loadStripe } from '@stripe/stripe-js'
-import { useSearchParams } from 'next/navigation.js'
-import {
-  getDonationElementsOptions,
-  getStripeRedirectStatus,
-  useStripeDonation,
-} from 'payload-plugin/stripe'
+import { type FundraiserDetails, FundraiserProvider, useFundraiser } from 'payload-plugin/stripe'
 import React, { useState } from 'react'
 
 import { type ContactField, ContactFields, fullWidth } from './ContactFields.js'
 
 type Props = {
-  allowCustomAmount: boolean
-  amounts: number[]
   /**
    * The fundraiser's confirmation, rendered on the server, shown once the
    * payment succeeds.
    */
   confirmation: React.ReactNode
   contactFields: ContactField[]
-  currency: string
-  defaultAmount?: null | number
-  id: number
+  fundraiser: FundraiserDetails
   legend?: null | string
-  minimumAmount?: null | number
   submitButtonLabel?: null | string
 }
 
@@ -34,110 +24,65 @@ const publishableKey = process.env.NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY
 // Loaded once, outside render, as Stripe recommends.
 const stripePromise = publishableKey ? loadStripe(publishableKey) : null
 
-const processingMessage = (
-  <p role="status">
-    Thank you! Your payment is processing. We’ll email you once it has gone through.
-  </p>
-)
+// Hides Link, Stripe's "save my info for faster checkout".
+const paymentElementOptions = { wallets: { link: 'never' } } as const
 
 /**
  * Lets the contact pick an amount, fill in their details and pay on the
  * page with the Payment Element.
  */
-export function DonateForm(props: Props) {
-  const { amounts, confirmation, currency, defaultAmount } = props
-  const [amount, setAmount] = useState<number | undefined>(defaultAmount ?? amounts[0])
-  const returned = getStripeRedirectStatus(useSearchParams())
+export function DonateForm({ fundraiser, ...props }: Props) {
+  if (!stripePromise) {
+    return <p role="alert">Set NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY in dev/.env to take donations.</p>
+  }
 
-  // Stripe sent the contact back after a payment method that left the page.
-  if (returned === 'succeeded') {
+  return (
+    <FundraiserProvider fundraiser={fundraiser} stripe={stripePromise}>
+      <PaymentForm {...props} />
+    </FundraiserProvider>
+  )
+}
+
+function PaymentForm({
+  confirmation,
+  contactFields,
+  legend,
+  submitButtonLabel,
+}: Omit<Props, 'fundraiser'>) {
+  const { amount, donate, error, fundraiser, ready, setAmount, status } = useFundraiser()
+  const [data, setData] = useState<Record<string, unknown>>({})
+
+  const amounts = (fundraiser.amounts ?? []).map((option) => option.amount)
+
+  // A fixed locale, so the server and the browser format amounts the same way.
+  const format = (value: number) =>
+    new Intl.NumberFormat('en-NZ', { currency: fundraiser.currency, style: 'currency' }).format(
+      value,
+    )
+
+  const setValue = (key: string, value: unknown) => setData((prev) => ({ ...prev, [key]: value }))
+
+  if (status === 'succeeded') {
     return <div role="status">{confirmation}</div>
   }
 
-  if (returned === 'processing') {
-    return processingMessage
-  }
-
-  if (!stripePromise) {
+  if (status === 'processing') {
     return (
-      <p role="alert">
-        Set NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY in dev/.env to take donations.
+      <p role="status">
+        Thank you! Your payment is processing. We’ll email you once it has gone through.
       </p>
     )
   }
 
   return (
-    // The Payment Element is mounted before anything exists in Stripe, so it
-    // needs the amount and currency, and follows them as they change.
-    <Elements
-      options={getDonationElementsOptions({ amount: amount ?? 0, currency })}
-      stripe={stripePromise}
+    <form
+      onSubmit={(event) => {
+        event.preventDefault()
+        // Leaves the page only if the payment method needs it, e.g. 3-D Secure.
+        // If the fundraiser redirects on success, the provider goes there.
+        void donate(data)
+      }}
     >
-      <PaymentForm
-        {...props}
-        amount={amount}
-        returnedFailed={returned === 'failed'}
-        setAmount={setAmount}
-      />
-    </Elements>
-  )
-}
-
-function PaymentForm({
-  id,
-  allowCustomAmount,
-  amount,
-  amounts,
-  confirmation,
-  contactFields,
-  currency,
-  legend,
-  minimumAmount,
-  returnedFailed,
-  setAmount,
-  submitButtonLabel,
-}: {
-  amount: number | undefined
-  returnedFailed: boolean
-  setAmount: (amount: number | undefined) => void
-} & Props) {
-  const { donate, error, ready, result, submitting } = useStripeDonation()
-  const [data, setData] = useState<Record<string, unknown>>({})
-  const [amountError, setAmountError] = useState<null | string>(null)
-
-  const format = (value: number) =>
-    new Intl.NumberFormat(undefined, { currency, style: 'currency' }).format(value)
-
-  const setValue = (key: string, value: unknown) => setData((prev) => ({ ...prev, [key]: value }))
-
-  const handleSubmit = async (event: React.FormEvent) => {
-    event.preventDefault()
-
-    if (!amount) {
-      setAmountError('Choose an amount')
-      return
-    }
-
-    setAmountError(null)
-
-    // Leaves the page only if the payment method needs it, e.g. 3-D Secure.
-    // If the fundraiser redirects on success, the hook goes there.
-    await donate({ amount, data, fundraiserId: id })
-  }
-
-  if (result) {
-    return result.status === 'processing' ? (
-      processingMessage
-    ) : (
-      <div role="status">{confirmation}</div>
-    )
-  }
-
-  const message =
-    amountError || error || (returnedFailed ? 'Your payment didn’t go through. Please try again.' : null)
-
-  return (
-    <form onSubmit={handleSubmit}>
       <fieldset style={{ display: 'grid', gap: 12 }}>
         {legend && <legend>{legend}</legend>}
 
@@ -156,13 +101,13 @@ function PaymentForm({
           ))}
         </div>
 
-        {allowCustomAmount && (
+        {fundraiser.allowCustomAmount !== false && (
           <label>
-            Other amount ({currency})
+            Other amount ({fundraiser.currency})
             <input
-              aria-label={`Other amount (${currency})`}
+              aria-label={`Other amount (${fundraiser.currency})`}
               inputMode="decimal"
-              min={minimumAmount ?? undefined}
+              min={fundraiser.minimumAmount ?? undefined}
               onChange={(e) => setAmount(e.target.value ? Number(e.target.value) : undefined)}
               step="any"
               style={fullWidth}
@@ -174,17 +119,17 @@ function PaymentForm({
 
         <ContactFields data={data} fields={contactFields} setValue={setValue} />
 
-        <PaymentElement />
+        <PaymentElement options={paymentElementOptions} />
 
-        {message && (
+        {error && (
           <p role="alert" style={{ color: 'crimson' }}>
-            {message}
+            {error}
           </p>
         )}
 
         <div>
-          <button disabled={!ready || submitting} type="submit">
-            {submitting
+          <button disabled={!ready || status === 'submitting'} type="submit">
+            {status === 'submitting'
               ? 'Processing…'
               : `${submitButtonLabel || 'Donate'}${amount ? ` ${format(amount)}` : ''}`}
           </button>

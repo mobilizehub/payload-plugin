@@ -33,8 +33,6 @@ export default async function Page({ params }: { params: Promise<{ slug: string 
       {fundraiser.content && <RichText data={fundraiser.content} />}
 
       <DonateForm
-        allowCustomAmount={fundraiser.allowCustomAmount !== false}
-        amounts={(fundraiser.amounts ?? []).map(({ amount }) => amount)}
         confirmation={
           fundraiser.confirmationMessage ? (
             <RichText data={fundraiser.confirmationMessage} />
@@ -43,11 +41,15 @@ export default async function Page({ params }: { params: Promise<{ slug: string 
           )
         }
         contactFields={fundraiser.contactFields ?? []}
-        currency={fundraiser.currency}
-        defaultAmount={fundraiser.defaultAmount}
-        id={fundraiser.id}
+        fundraiser={{
+          id: fundraiser.id,
+          allowCustomAmount: fundraiser.allowCustomAmount,
+          amounts: fundraiser.amounts,
+          currency: fundraiser.currency,
+          defaultAmount: fundraiser.defaultAmount,
+          minimumAmount: fundraiser.minimumAmount,
+        }}
         legend={fundraiser.legend}
-        minimumAmount={fundraiser.minimumAmount}
         submitButtonLabel={fundraiser.submitButtonLabel}
       />
     </>

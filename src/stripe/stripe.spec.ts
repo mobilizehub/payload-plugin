@@ -3,6 +3,7 @@ import type { Stripe, StripeElements } from '@stripe/stripe-js'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { getDonationElementsOptions, getStripeRedirectStatus } from './elements.js'
+import { checkDonationAmount, donationStatus, initialAmount } from './fundraiser.js'
 import { confirmStripeDonation, DonationPaymentError } from './useStripeDonation.js'
 
 describe('getDonationElementsOptions', () => {
@@ -127,5 +128,63 @@ describe('confirmStripeDonation', () => {
     await confirmStripeDonation({ ...donation, ...options })
 
     expect(navigate).toHaveBeenCalledWith('/thank-you')
+  })
+})
+
+describe('checkDonationAmount', () => {
+  const fundraiser = {
+    id: 1,
+    allowCustomAmount: true,
+    amounts: [{ amount: 10 }, { amount: 25 }],
+    currency: 'NZD',
+    minimumAmount: 5,
+  }
+
+  it('allows suggested and custom amounts at or above the minimum', () => {
+    expect(checkDonationAmount(fundraiser, 25)).toBeNull()
+    expect(checkDonationAmount(fundraiser, 7.5)).toBeNull()
+  })
+
+  it('explains what is wrong with any other amount', () => {
+    expect(checkDonationAmount(fundraiser, undefined)).toBe('Choose an amount')
+    expect(checkDonationAmount(fundraiser, 0)).toBe('Amount must be more than zero')
+    expect(checkDonationAmount(fundraiser, 2)).toBe('Amount must be at least 5')
+    expect(checkDonationAmount(fundraiser, 7.505)).toMatch(/decimal places for NZD/)
+    expect(checkDonationAmount({ ...fundraiser, currency: 'JPY' }, 10.5)).toMatch(/JPY/)
+    expect(checkDonationAmount({ ...fundraiser, allowCustomAmount: false }, 30)).toBe(
+      'Amount must be one of the suggested amounts',
+    )
+  })
+})
+
+describe('initialAmount', () => {
+  it("starts at the default, or else the first suggested amount", () => {
+    const fundraiser = { id: 1, amounts: [{ amount: 10 }, { amount: 25 }], currency: 'NZD' }
+
+    expect(initialAmount({ ...fundraiser, defaultAmount: 25 })).toBe(25)
+    expect(initialAmount(fundraiser)).toBe(10)
+    expect(initialAmount({ ...fundraiser, amounts: [] })).toBeUndefined()
+  })
+})
+
+describe('donationStatus', () => {
+  const none = { error: null, result: null, returned: undefined, submitting: false }
+  const paid = { confirmation: { type: 'message' as const }, status: 'succeeded' as const }
+
+  it('follows the attempt on the page', () => {
+    expect(donationStatus(none)).toBe('idle')
+    expect(donationStatus({ ...none, submitting: true })).toBe('submitting')
+    expect(donationStatus({ ...none, error: 'Your card was declined.' })).toBe('failed')
+    expect(donationStatus({ ...none, result: paid })).toBe('succeeded')
+    expect(donationStatus({ ...none, result: { ...paid, status: 'processing' } })).toBe(
+      'processing',
+    )
+  })
+
+  it('falls back to the outcome Stripe returned the contact with', () => {
+    expect(donationStatus({ ...none, returned: 'succeeded' })).toBe('succeeded')
+    expect(donationStatus({ ...none, returned: 'processing' })).toBe('processing')
+    expect(donationStatus({ ...none, returned: 'failed' })).toBe('failed')
+    expect(donationStatus({ ...none, returned: 'succeeded', submitting: true })).toBe('submitting')
   })
 })
