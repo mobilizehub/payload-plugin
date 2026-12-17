@@ -94,7 +94,7 @@ async function seedUser(payload: Payload) {
  * Creates the seed tags if they're missing, and returns their IDs by name.
  */
 async function seedTags(payload: Payload) {
-  const names = ['Climate', 'Housing', 'Volunteers', 'Newsletter'] as const
+  const names = ['Climate', 'Donors', 'Housing', 'Newsletter', 'Volunteers'] as const
   const ids = {} as Record<(typeof names)[number], number>
 
   for (const name of names) {
@@ -377,6 +377,84 @@ async function seedLetters(payload: Payload, tags: TagIds) {
   })
 }
 
+async function seedFundraisers(payload: Payload, tags: TagIds) {
+  await seedIfEmpty(payload, 'fundraisers', async () => {
+    await payload.create({
+      collection: 'fundraisers',
+      data: {
+        name: 'Fund the campaign',
+        slug: 'fund-the-campaign',
+        allowCustomAmount: true,
+        amounts: [{ amount: 10 }, { amount: 25 }, { amount: 50 }, { amount: 100 }],
+        autoresponse,
+        confirmationMessage: richText(
+          'Thank you! Your donation keeps our campaigns running.',
+        ),
+        confirmationType: 'message',
+        contactFields: basicContactFields,
+        content: richText(
+          'We’re funded by people like you, not corporations.',
+          'Every dollar goes towards organising for climate action and affordable homes.',
+        ),
+        currency: 'NZD',
+        defaultAmount: 25,
+        headline: 'Chip in to fund the campaign',
+        legend: 'Your details',
+        minimumAmount: 5,
+        status: 'published',
+        submitButtonLabel: 'Donate',
+        tags: [tags.Donors],
+      },
+      overrideAccess: true,
+    })
+
+    await payload.create({
+      collection: 'fundraisers',
+      data: {
+        name: 'Renters’ legal fund',
+        slug: 'renters-legal-fund',
+        allowCustomAmount: false,
+        amounts: [{ amount: 20 }, { amount: 50 }, { amount: 150 }],
+        autoresponse,
+        confirmationType: 'redirect',
+        contactFields: contactFieldsWithZip,
+        content: richText(
+          'Help renters fight unfair evictions in the Tenancy Tribunal.',
+        ),
+        currency: 'NZD',
+        defaultAmount: 50,
+        headline: 'Back renters in court',
+        legend: 'Your details',
+        minimumAmount: 20,
+        status: 'published',
+        submitButtonLabel: 'Give now',
+        tags: [tags.Donors, tags.Housing],
+        url: '/thank-you',
+      },
+      overrideAccess: true,
+    })
+
+    await payload.create({
+      collection: 'fundraisers',
+      data: {
+        name: 'Year-end appeal (draft)',
+        slug: 'year-end-appeal',
+        amounts: [{ amount: 30 }, { amount: 60 }, { amount: 120 }],
+        autoresponse,
+        confirmationMessage: richText('Thank you for giving before the year ends.'),
+        confirmationType: 'message',
+        contactFields: basicContactFields,
+        currency: 'NZD',
+        defaultAmount: 60,
+        headline: 'Give before the year ends',
+        status: 'draft',
+        submitButtonLabel: 'Donate',
+      },
+      overrideAccess: true,
+    })
+  })
+}
+
 export const seed = async (payload: Payload) => {
   await seedUser(payload)
   await seedContacts(payload)
@@ -388,4 +466,5 @@ export const seed = async (payload: Payload) => {
   await seedForms(payload, tags)
   await seedPetitions(payload, tags)
   await seedLetters(payload, tags)
+  await seedFundraisers(payload, tags)
 }
