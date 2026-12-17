@@ -128,6 +128,73 @@ export type EmailWebhookHandlerOptions = {
   emailsSlug: CollectionSlug
 }
 
+/**
+ * A currency payments can be taken in.
+ */
+export type Currency = {
+  /**
+   * ISO 4217 code, e.g. 'NZD'.
+   */
+  code: string
+  /**
+   * Digits after the decimal point: 2 for NZD, 0 for JPY. Amounts sent to
+   * Stripe and stored on transactions are in the smallest unit, so $25.00 is
+   * 2500.
+   */
+  decimals: number
+  label: string
+  symbol: string
+}
+
+/**
+ * Payments through Stripe: donations, memberships and the transactions they
+ * create.
+ */
+export type PaymentsConfig = {
+  /**
+   * Where the contact goes if they leave checkout. A path on this site or a
+   * full URL. Defaults to the page they came from.
+   */
+  cancelUrl?: string
+  /**
+   * The currencies donation pages and membership types can choose from.
+   */
+  currencies: Currency[]
+  /**
+   * @default the first currency
+   */
+  defaultCurrency?: string
+  /**
+   * Set to false to turn off donation pages.
+   * @default true
+   */
+  donations?: boolean
+  /**
+   * Set to false to turn off membership types, membership pages and the
+   * membership status on contacts.
+   * @default true
+   */
+  memberships?: boolean
+  stripe: {
+    /**
+     * The account's secret key. `sk_test_` keys use test mode, `sk_live_`
+     * keys live mode. Restricted keys (`rk_`) work too.
+     */
+    secretKey: string
+    /**
+     * The webhook endpoint's signing secret (`whsec_…`). From Connect Stripe
+     * in the admin, or from `stripe listen` locally.
+     */
+    webhookSecret?: string
+  }
+  /**
+   * Where the contact goes after paying, when the page has no redirect URL
+   * of its own. A path on this site or a full URL.
+   * @default '/'
+   */
+  successUrl?: string
+}
+
 export type MobilizehubPluginConfig = {
   /**
    * Broadcasts task configuration
@@ -210,6 +277,11 @@ export type MobilizehubPluginConfig = {
    * Overrides for the letter submissions collection
    */
   letterSubmissionsOverrides?: CollectionOverride
+  /**
+   * Take donations and memberships through Stripe. Payments are off unless
+   * this is set. Needs the `stripe` package installed.
+   */
+  payments?: PaymentsConfig
   /**
    * Set to false to turn off petitions: no petitions or petition signatures
    * collections, and no signature endpoint.

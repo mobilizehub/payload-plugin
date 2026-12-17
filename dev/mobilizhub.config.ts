@@ -19,4 +19,14 @@ export const mobilizehub = mobilizehubPlugin({
         render: renderEmailTemplate,
         webhookSecret: process.env.RESEND_WEBHOOK_SECRET!,
       }),
+  // Payments are on only when a Stripe key is set in dev/.env.
+  ...(process.env.STRIPE_SECRET_KEY && {
+    payments: {
+      currencies: [{ code: 'NZD', decimals: 2, label: 'NZ Dollar', symbol: '$' }],
+      stripe: {
+        secretKey: process.env.STRIPE_SECRET_KEY,
+        webhookSecret: process.env.STRIPE_WEBHOOK_SECRET,
+      },
+    },
+  }),
 })
