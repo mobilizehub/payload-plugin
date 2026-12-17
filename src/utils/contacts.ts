@@ -1,5 +1,6 @@
 import type { CollectionSlug, PayloadRequest } from 'payload'
 
+import { relationID } from '../actions/definitions.js'
 import { CONTACT_FIELD_DEFINITIONS } from '../fields/contact-fields.js'
 
 type ContactFieldName = (typeof CONTACT_FIELD_DEFINITIONS)[number]['name']
@@ -73,4 +74,51 @@ export async function upsertContact(
   })
 
   return { id: created.id, created: true }
+}
+
+/**
+ * The tag IDs on a document with a `tags` relationship, populated or not.
+ */
+export const tagIDs = (doc: null | Record<string, unknown> | undefined): (number | string)[] =>
+  Array.isArray(doc?.tags)
+    ? (doc.tags as unknown[]).map(relationID).filter((id) => id !== undefined)
+    : []
+
+/**
+ * Adds tags to a contact, keeping the ones they have.
+ *
+ * @returns the tags that were new to the contact
+ */
+export async function addContactTags(
+  req: PayloadRequest,
+  contactsSlug: CollectionSlug,
+  contactId: number | string,
+  tags: (number | string)[],
+): Promise<(number | string)[]> {
+  if (!tags.length) {
+    return []
+  }
+
+  const contact = await req.payload.findByID({
+    id: contactId,
+    collection: contactsSlug,
+    depth: 0,
+    overrideAccess: true,
+    req,
+  })
+
+  const existing = tagIDs(contact)
+  const added = [...new Set(tags)].filter((tag) => !existing.includes(tag))
+
+  if (added.length) {
+    await req.payload.update({
+      id: contactId,
+      collection: contactsSlug,
+      data: { tags: [...existing, ...added] },
+      overrideAccess: true,
+      req,
+    })
+  }
+
+  return added
 }

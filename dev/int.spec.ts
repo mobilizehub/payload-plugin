@@ -1637,6 +1637,59 @@ describe('recording a donation', () => {
     expect(docs[0]).toMatchObject({ firstName: 'New', lastName: 'Kept' })
   })
 
+  it('tags and thanks the donor once, when the payment is recorded', async () => {
+    const tag = await payload.create({
+      collection: 'tags',
+      data: { name: `Donor ${Date.now()}` },
+      overrideAccess: true,
+    })
+    const page = await payload.create({
+      collection: 'fundraisers',
+      data: {
+        name: `Thanks ${Date.now()}`,
+        slug: `thanks-${Date.now()}`,
+        autoresponse: {
+          content: lexicalContent,
+          enabled: true,
+          fromAddress: 'dev@mobilizehub.com',
+          fromName: 'Dev',
+          subject: 'Thank you for your donation',
+        },
+        contactFields: [{ blockType: 'email', label: 'Email', required: true }],
+        currency: 'NZD',
+        status: 'published',
+        tags: [tag.id],
+      },
+      overrideAccess: true,
+    })
+    const email = `thanked-${Date.now()}@example.com`
+    const event = succeeded({ contact_email: email, mobilizehub_fundraiser: String(page.id) })
+    const before = sentEmails.length
+    const thanked = () => sentEmails.slice(before).filter((m) => m.to === email)
+
+    await deliver(event)
+    await payload.jobs.run({ overrideAccess: true, queue: 'send-emails' })
+
+    expect(thanked()).toHaveLength(1)
+    expect(thanked()[0].subject).toBe('Thank you for your donation')
+
+    await deliver(event)
+    await payload.jobs.run({ overrideAccess: true, queue: 'send-emails' })
+
+    expect(thanked()).toHaveLength(1)
+
+    const {
+      docs: [contact],
+    } = await payload.find({
+      collection: 'contacts',
+      depth: 0,
+      overrideAccess: true,
+      where: { email: { equals: email } },
+    })
+
+    expect(contact.tags).toEqual([tag.id])
+  })
+
   it("ignores payments a fundraiser didn't start", async () => {
     const event = succeeded({ order: '123' })
 

@@ -2748,7 +2748,7 @@ export interface TaskSendEmail {
  */
 export interface TaskSendAutoresponse {
   input: {
-    action: 'forms' | 'petitions' | 'letters';
+    action: 'forms' | 'petitions' | 'letters' | 'fundraisers';
     submissionId:
       | {
           [k: string]: unknown;
