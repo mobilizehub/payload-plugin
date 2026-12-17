@@ -1282,3 +1282,50 @@ describe('Stripe webhook', () => {
     expect((await handler(await signedStripeRequest(payload, succeeded()))).status).toBe(500)
   })
 })
+
+describe('fundraisers', () => {
+  const fundraiser = (suffix: string, extra: Record<string, unknown> = {}) =>
+    payload.create({
+      collection: 'fundraisers',
+      data: {
+        name: `Fund the campaign ${suffix}`,
+        slug: `fund-the-campaign-${suffix}`,
+        amounts: [{ amount: 10 }, { amount: 25 }, { amount: 50 }],
+        contactFields: [{ blockType: 'email', label: 'Email', required: true }],
+        currency: 'NZD',
+        defaultAmount: 25,
+        status: 'published',
+        ...extra,
+      },
+      overrideAccess: true,
+    })
+
+  it('can be published, and lists the donations made to it', async () => {
+    const suffix = `${Date.now()}`
+    const page = await fundraiser(suffix)
+
+    expect(page).toMatchObject({ allowCustomAmount: true, minimumAmount: 1, status: 'published' })
+
+    const transaction = await payload.create({
+      collection: 'transactions',
+      data: { amount: 2500, currency: 'NZD', fundraiser: page.id },
+      overrideAccess: true,
+    })
+
+    const withDonations = await payload.findByID({
+      id: page.id,
+      collection: 'fundraisers',
+      overrideAccess: true,
+    })
+
+    expect(
+      withDonations.donations?.docs?.map((t) => (typeof t === 'object' ? t.id : t)),
+    ).toEqual([transaction.id])
+  })
+
+  it('refuses a default amount below the minimum', async () => {
+    await expect(
+      fundraiser(`${Date.now()}-low`, { defaultAmount: 2, minimumAmount: 5 }),
+    ).rejects.toThrow(/Default amount/)
+  })
+})

@@ -157,7 +157,7 @@ export type PaymentsConfig = {
    */
   cancelUrl?: string
   /**
-   * The currencies donation pages and membership types can choose from.
+   * The currencies fundraisers and membership types can choose from.
    */
   currencies: Currency[]
   /**
@@ -165,7 +165,7 @@ export type PaymentsConfig = {
    */
   defaultCurrency?: string
   /**
-   * Set to false to turn off donation pages.
+   * Set to false to turn off fundraisers.
    * @default true
    */
   donations?: boolean
@@ -251,6 +251,10 @@ export type MobilizehubPluginConfig = {
    * Overrides for the form submissions collection
    */
   formSubmissionsOverrides?: CollectionOverride
+  /**
+   * Overrides for the fundraisers collection. Only used when payments are on.
+   */
+  fundraisersOverrides?: CollectionOverride
   /**
    * Letters configuration
    */

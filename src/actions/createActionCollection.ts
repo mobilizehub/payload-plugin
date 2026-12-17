@@ -42,7 +42,7 @@ export type CreateActionCollectionOptions = {
   /**
    * Description for the tags field.
    */
-  tagsDescription: string
+  tagsDescription?: string
 }
 
 /**
@@ -100,9 +100,7 @@ export const createActionCollection = ({
           {
             name: 'tags',
             type: 'relationship',
-            admin: {
-              description: tagsDescription,
-            },
+            ...(tagsDescription ? { admin: { description: tagsDescription } } : {}),
             hasMany: true,
             relationTo: getCollectionSlugs(pluginConfig).tags,
           },

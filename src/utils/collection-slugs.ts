@@ -13,6 +13,7 @@ export type CollectionSlugOverrides = Partial<
     | 'emailsOverrides'
     | 'formsOverrides'
     | 'formSubmissionsOverrides'
+    | 'fundraisersOverrides'
     | 'lettersOverrides'
     | 'letterSubmissionsOverrides'
     | 'petitionSignaturesOverrides'
@@ -29,6 +30,7 @@ export type CollectionSlugs = {
   emailUnsubscribeTokens: CollectionSlug
   forms: CollectionSlug
   formSubmissions: CollectionSlug
+  fundraisers: CollectionSlug
   letters: CollectionSlug
   letterSubmissions: CollectionSlug
   petitions: CollectionSlug
@@ -49,6 +51,7 @@ export function getCollectionSlugs(config: CollectionSlugOverrides): CollectionS
     broadcasts: config.broadcastsOverrides?.slug || 'broadcasts',
     contacts: config.contactsOverrides?.slug || 'contacts',
     emails: config.emailsOverrides?.slug || 'emails',
+    fundraisers: config.fundraisersOverrides?.slug || 'fundraisers',
     // Internal to the plugin, so there's no override for it.
     emailUnsubscribeTokens: 'emailUnsubscribeTokens',
     forms: config.formsOverrides?.slug || 'forms',

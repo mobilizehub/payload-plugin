@@ -8,6 +8,7 @@ import { generateContactsCollection } from './collections/contacts/generateConta
 import { generateEmailsCollection } from './collections/emails/generateEmailsCollection.js'
 import { generateFormSubmissionsCollection } from './collections/form-submissions/generateFormSubmissionsCollection.js'
 import { generateFormsCollection } from './collections/forms/generateFormsCollection.js'
+import { generateFundraisersCollection } from './collections/fundraisers/generateFundraisersCollection.js'
 import { generateLetterSubmissionsCollection } from './collections/letter-submissions/generateLetterSubmissionsCollection.js'
 import { generateLettersCollection } from './collections/letters/generateLettersCollection.js'
 import { generatePetitionSignaturesCollection } from './collections/petition-signatures/generatePetitionSignaturesCollection.js'
@@ -28,6 +29,7 @@ import { sendBroadcastHandler } from './endpoints/sendBroadcastHandler.js'
 import { sendTestEmailHandler } from './endpoints/sendTestBroadcastHandler.js'
 import { stripeWebhookHandler } from './endpoints/stripeWebhookHandler.js'
 import { unsubscribeHandler } from './endpoints/unsubscribeHandler.js'
+import { donationsEnabled } from './payments/config.js'
 import { createSendBroadcastsTask } from './tasks/sendBroadcastsTask.js'
 import { createSendEmailTask } from './tasks/sendEmailTask.js'
 
@@ -65,6 +67,9 @@ export const mobilizehubPlugin =
         : []),
       ...(pluginOptions.payments
         ? [generateTransactionsCollection({ ...pluginOptions, payments: pluginOptions.payments })]
+        : []),
+      ...(pluginOptions.payments && donationsEnabled(pluginOptions)
+        ? [generateFundraisersCollection({ ...pluginOptions, payments: pluginOptions.payments })]
         : []),
     )
 

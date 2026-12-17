@@ -3,6 +3,7 @@ import type { CollectionBeforeOperationHook, CollectionConfig, Field } from 'pay
 import type { MobilizehubPluginConfig, PaymentsConfig } from '../../types/index.js'
 
 import { authenticated } from '../../access/authenticated.js'
+import { donationsEnabled } from '../../payments/config.js'
 import { stripeMode } from '../../payments/stripe/client.js'
 import { getCollectionSlugs } from '../../utils/collection-slugs.js'
 
@@ -102,6 +103,17 @@ export const generateTransactionsCollection = (
   }
 
   const defaultFields: Field[] = [
+    ...(donationsEnabled(pluginConfig)
+      ? [
+          {
+            name: 'fundraiser',
+            type: 'relationship',
+            admin: { ...readOnly, position: 'sidebar' },
+            index: true,
+            relationTo: slugs.fundraisers,
+          } satisfies Field,
+        ]
+      : []),
     {
       name: 'contact',
       type: 'relationship',
