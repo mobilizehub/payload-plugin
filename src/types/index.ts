@@ -152,11 +152,6 @@ export type Currency = {
  */
 export type PaymentsConfig = {
   /**
-   * Where the contact goes if they leave checkout. A path on this site or a
-   * full URL. Defaults to the page they came from.
-   */
-  cancelUrl?: string
-  /**
    * The currencies fundraisers and membership types can choose from.
    */
   currencies: Currency[]
@@ -187,12 +182,6 @@ export type PaymentsConfig = {
      */
     webhookSecret?: string
   }
-  /**
-   * Where the contact goes after paying, when the page has no redirect URL
-   * of its own. A path on this site or a full URL.
-   * @default '/'
-   */
-  successUrl?: string
 }
 
 export type MobilizehubPluginConfig = {

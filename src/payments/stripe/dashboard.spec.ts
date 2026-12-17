@@ -14,8 +14,8 @@ describe('stripeDashboardUrl', () => {
   })
 
   it('searches for IDs without a page of their own', () => {
-    expect(stripeDashboardUrl('cs_test_a1', 'test')).toBe(
-      'https://dashboard.stripe.com/test/search?query=cs_test_a1',
+    expect(stripeDashboardUrl('seti_test_a1', 'test')).toBe(
+      'https://dashboard.stripe.com/test/search?query=seti_test_a1',
     )
   })
 })

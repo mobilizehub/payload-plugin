@@ -199,10 +199,6 @@ export const generateTransactionsCollection = (
           name: 'stripeSubscriptionId',
           label: 'Subscription',
         }),
-        stripeIdField(payments, {
-          name: 'stripeCheckoutSessionId',
-          label: 'Checkout session',
-        }),
       ],
       label: 'Stripe',
     },

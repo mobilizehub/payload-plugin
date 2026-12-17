@@ -23,6 +23,7 @@ import {
 } from './endpoints/broadcastAdminHandlers.js'
 import { emailWebhookHandler } from './endpoints/emailWebhookHandler.js'
 import { formSubmissionHandler } from './endpoints/formSubmissionHandler.js'
+import { fundraiserDonationHandler } from './endpoints/fundraiserDonationHandler.js'
 import { letterSubmissionHandler } from './endpoints/letterSubmissionHandler.js'
 import { petitionSignatureHandler } from './endpoints/petitionSignatureHandler.js'
 import { sendBroadcastHandler } from './endpoints/sendBroadcastHandler.js'
@@ -137,6 +138,14 @@ export const mobilizehubPlugin =
         handler: stripeWebhookHandler(pluginOptions.payments),
         method: 'post',
         path: '/webhooks/stripe',
+      })
+    }
+
+    if (pluginOptions.payments && donationsEnabled(pluginOptions)) {
+      endpoints.push({
+        handler: fundraiserDonationHandler({ ...pluginOptions, payments: pluginOptions.payments }),
+        method: 'post',
+        path: '/fundraisers.createDonation',
       })
     }
 

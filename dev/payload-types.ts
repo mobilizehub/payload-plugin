@@ -1325,7 +1325,6 @@ export interface Transaction {
   stripePaymentIntentId?: string | null;
   stripeInvoiceId?: string | null;
   stripeSubscriptionId?: string | null;
-  stripeCheckoutSessionId?: string | null;
   data?:
     | {
         [k: string]: unknown;
@@ -2314,7 +2313,6 @@ export interface TransactionsSelect<T extends boolean = true> {
   stripePaymentIntentId?: T;
   stripeInvoiceId?: T;
   stripeSubscriptionId?: T;
-  stripeCheckoutSessionId?: T;
   data?: T;
   activity?:
     | T

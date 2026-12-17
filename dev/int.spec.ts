@@ -1,8 +1,9 @@
 import type { Payload, SanitizedConfig } from 'payload'
+import type Stripe from 'stripe'
 
 import configPromise from '@payload-config'
 import { createPayloadRequest, getPayload } from 'payload'
-import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 
 import type { EmailMessage, MobilizehubPluginConfig } from '../src/types/index.js'
 
@@ -18,6 +19,7 @@ import { petitionSignatureHandler } from '../src/endpoints/petitionSignatureHand
 import { sendBroadcastHandler } from '../src/endpoints/sendBroadcastHandler.js'
 import { stripeWebhookHandler } from '../src/endpoints/stripeWebhookHandler.js'
 import { unsubscribeHandler } from '../src/endpoints/unsubscribeHandler.js'
+import { getStripe } from '../src/payments/stripe/client.js'
 import { stripeEventHandlers } from '../src/payments/stripe/webhook.js'
 import { createSendBroadcastsTask } from '../src/tasks/sendBroadcastsTask.js'
 import { createSendEmailTask } from '../src/tasks/sendEmailTask.js'
@@ -1327,5 +1329,184 @@ describe('fundraisers', () => {
     await expect(
       fundraiser(`${Date.now()}-low`, { defaultAmount: 2, minimumAmount: 5 }),
     ).rejects.toThrow(/Default amount/)
+  })
+})
+
+describe('starting a donation', () => {
+  const donationEndpoint = () => {
+    const endpoint = config.endpoints.find(
+      (e) => e.path === '/fundraisers.createDonation' && e.method === 'post',
+    )
+
+    if (!endpoint) {
+      throw new Error('Donation endpoint is not registered')
+    }
+
+    return endpoint.handler
+  }
+
+  const start = async (body: unknown) =>
+    donationEndpoint()(
+      await createPayloadRequest({
+        payload,
+        req: {
+          json: () => Promise.resolve(body),
+          url: 'http://localhost:3000/api/fundraisers.createDonation',
+        },
+        user: null,
+      }),
+    )
+
+  const fundraiser = (extra: Record<string, unknown> = {}) =>
+    payload.create({
+      collection: 'fundraisers',
+      data: {
+        name: `Give ${Date.now()}`,
+        slug: `give-${Date.now()}-${Math.random().toString(36).slice(2)}`,
+        amounts: [{ amount: 10 }, { amount: 25 }],
+        contactFields: [
+          { blockType: 'email', label: 'Email', required: true },
+          { blockType: 'firstName', label: 'First name', required: true },
+        ],
+        currency: 'NZD',
+        minimumAmount: 5,
+        status: 'published',
+        ...extra,
+      },
+      overrideAccess: true,
+    })
+
+  const mockStripe = async () => {
+    // The endpoint uses this same client, created once per key.
+    const stripe = await getStripe({ stripe: { secretKey: 'sk_test_unset' } })
+
+    const mocks = [
+      vi.spyOn(stripe.paymentIntents, 'create').mockResolvedValue({
+        id: 'pi_test_123',
+        client_secret: 'pi_test_123_secret_abc',
+      } as never),
+      vi.spyOn(stripe.customers, 'list').mockResolvedValue({ data: [] } as never),
+      vi.spyOn(stripe.customers, 'create').mockResolvedValue({ id: 'cus_test_new' } as never),
+    ] as const
+
+    return {
+      createCustomer: mocks[2],
+      createIntent: mocks[0],
+      restore: () => mocks.forEach((mock) => mock.mockRestore()),
+    }
+  }
+
+  const data = { email: 'giver@example.com', firstName: 'Gia', role: 'admin' }
+
+  it('starts a PaymentIntent carrying the fundraiser and contact, and saves nothing', async () => {
+    const page = await fundraiser()
+    const stripe = await mockStripe()
+    const transactionsBefore = await payload.count({ collection: 'transactions', overrideAccess: true })
+
+    try {
+      const response = await start({ amount: 25, data, fundraiserId: page.id })
+
+      expect(response.status).toBe(201)
+      expect(await response.json()).toEqual({
+        data: {
+          clientSecret: 'pi_test_123_secret_abc',
+          confirmation: { type: 'message', message: 'Thank you for your donation.' },
+        },
+        success: true,
+      })
+
+      expect(stripe.createCustomer).toHaveBeenCalledWith({ name: 'Gia', email: 'giver@example.com' })
+
+      const [params] = stripe.createIntent.mock.calls[0] as [Stripe.PaymentIntentCreateParams]
+
+      expect(params).toEqual({
+        amount: 2500,
+        automatic_payment_methods: { enabled: true },
+        currency: 'nzd',
+        customer: 'cus_test_new',
+        description: page.name,
+        metadata: {
+          contact_email: 'giver@example.com',
+          contact_firstName: 'Gia',
+          mobilizehub_fundraiser: String(page.id),
+        },
+      })
+
+      // Nothing is saved until Stripe confirms the payment.
+      expect(await payload.count({ collection: 'transactions', overrideAccess: true })).toEqual(
+        transactionsBefore,
+      )
+      expect(
+        (
+          await payload.count({
+            collection: 'contacts',
+            overrideAccess: true,
+            where: { email: { equals: data.email } },
+          })
+        ).totalDocs,
+      ).toBe(0)
+    } finally {
+      stripe.restore()
+    }
+  })
+
+  it("reuses a known contact's Stripe customer, and returns the fundraiser's redirect", async () => {
+    const page = await fundraiser({ confirmationType: 'redirect', url: '/thank-you' })
+    const known = await payload.create({
+      collection: 'contacts',
+      data: { email: `customer-${Date.now()}@example.com`, stripeCustomerId: 'cus_test_known' },
+      overrideAccess: true,
+    })
+    const stripe = await mockStripe()
+
+    try {
+      const response = await start({
+        amount: 10,
+        data: { ...data, email: known.email },
+        fundraiserId: page.id,
+      })
+
+      expect((await response.json()).data.confirmation).toEqual({
+        type: 'redirect',
+        redirect: '/thank-you',
+      })
+      expect(stripe.createIntent.mock.calls[0]?.[0]).toMatchObject({ customer: 'cus_test_known' })
+      expect(stripe.createCustomer).not.toHaveBeenCalled()
+    } finally {
+      stripe.restore()
+    }
+  })
+
+  it('rejects disallowed amounts, missing details and unpublished fundraisers', async () => {
+    const page = await fundraiser()
+    const fixed = await fundraiser({ allowCustomAmount: false })
+    const draft = await fundraiser({ status: 'draft' })
+    const stripe = await mockStripe()
+
+    try {
+      expect((await start({ amount: 2, data, fundraiserId: page.id })).status).toBe(400)
+      expect((await start({ amount: 30, data, fundraiserId: fixed.id })).status).toBe(400)
+      expect(
+        (await start({ amount: 25, data: { email: 'a@example.com' }, fundraiserId: page.id }))
+          .status,
+      ).toBe(400)
+      expect((await start({ amount: -1, data, fundraiserId: page.id })).status).toBe(400)
+      expect((await start({ amount: 25, data, fundraiserId: draft.id })).status).toBe(404)
+      expect(stripe.createIntent).not.toHaveBeenCalled()
+    } finally {
+      stripe.restore()
+    }
+  })
+
+  it("answers 502 when Stripe won't start the payment", async () => {
+    const page = await fundraiser()
+    const stripe = await mockStripe()
+    stripe.createIntent.mockRejectedValue(new Error('Stripe is down'))
+
+    try {
+      expect((await start({ amount: 25, data, fundraiserId: page.id })).status).toBe(502)
+    } finally {
+      stripe.restore()
+    }
   })
 })
