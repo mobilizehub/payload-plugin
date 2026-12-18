@@ -17,17 +17,6 @@ export type DonationPaymentArgs = {
   fundraiser: { id: number | string; name: string }
 } & CustomerDetails
 
-export type StartedPayment = {
-  /**
-   * What the browser confirms the payment with.
-   */
-  clientSecret: string
-  /**
-   * The PaymentIntent's ID.
-   */
-  id: string
-}
-
 /**
  * Starts a one-off donation as a PaymentIntent, for the site to confirm with
  * the Payment Element.
@@ -35,11 +24,13 @@ export type StartedPayment = {
  * Nothing is saved here. Everything needed to record the payment travels on
  * the PaymentIntent's metadata, and is read back when Stripe confirms the
  * payment. An abandoned PaymentIntent stays incomplete in Stripe.
+ *
+ * @returns the client secret the browser confirms the payment with
  */
 export async function createDonationPayment(
   payments: PaymentsConfig,
   { amount, currency, customerId, data, fundraiser }: DonationPaymentArgs,
-): Promise<StartedPayment> {
+): Promise<string> {
   const stripe = await getStripe(payments)
 
   const intent = await withContactCustomer(stripe, { customerId, data }, (customer) =>
@@ -57,5 +48,5 @@ export async function createDonationPayment(
     throw new Error(`Stripe returned PaymentIntent ${intent.id} without a client secret`)
   }
 
-  return { id: intent.id, clientSecret: intent.client_secret }
+  return intent.client_secret
 }

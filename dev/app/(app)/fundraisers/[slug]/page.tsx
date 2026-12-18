@@ -45,9 +45,12 @@ export default async function Page({ params }: { params: Promise<{ slug: string 
           id: fundraiser.id,
           allowCustomAmount: fundraiser.allowCustomAmount,
           amounts: fundraiser.amounts,
+          confirmationType: fundraiser.confirmationType,
           currency: fundraiser.currency,
+          currencyDecimals: fundraiser.currencyDecimals,
           defaultAmount: fundraiser.defaultAmount,
           minimumAmount: fundraiser.minimumAmount,
+          url: fundraiser.url,
         }}
         legend={fundraiser.legend}
         submitButtonLabel={fundraiser.submitButtonLabel}

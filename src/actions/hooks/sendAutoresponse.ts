@@ -4,7 +4,7 @@ import type { CollectionAfterChangeHook, PayloadRequest, TaskConfig } from 'payl
 import type { MobilizehubPluginConfig } from '../../types/index.js'
 import type { ActionDefinition, ActionKey } from '../definitions.js'
 
-import { donationsEnabled } from '../../payments/config.js'
+import { fundraisersEnabled } from '../../payments/config.js'
 import { getCollectionSlugs } from '../../utils/collection-slugs.js'
 import { formatFromAddress } from '../../utils/email.js'
 import { parseLexicalContent } from '../../utils/lexical.js'
@@ -196,7 +196,7 @@ export const createSendAutoresponseTask = (pluginConfig: MobilizehubPluginConfig
     'forms',
     ...(pluginConfig.petitions !== false ? (['petitions'] as const) : []),
     ...(pluginConfig.letters !== false ? (['letters'] as const) : []),
-    ...(donationsEnabled(pluginConfig) ? (['fundraisers'] as const) : []),
+    ...(fundraisersEnabled(pluginConfig) ? (['fundraisers'] as const) : []),
   ]
 
   return {

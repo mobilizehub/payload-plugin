@@ -3,17 +3,18 @@ import type { PayloadHandler, PayloadRequest } from 'payload'
 import z from 'zod'
 
 import type { ActionDocument } from '../actions/createSubmissionHandler.js'
+import type { FundraiserAmounts } from '../payments/amount.js'
 import type { PaymentsConfig } from '../types/index.js'
 import type { CollectionSlugOverrides } from '../utils/collection-slugs.js'
 
 import { buildConfirmation, validateSubmissionData } from '../actions/createSubmissionHandler.js'
 import { toMinorUnits } from '../helpers/currency.js'
-import { createDonationPayment } from '../payments/stripe/elements.js'
-import { findCurrency, type FundraiserAmounts, validateDonation } from '../payments/validate.js'
+import { donationAmountError } from '../payments/amount.js'
+import { createDonationPayment } from '../payments/stripe/paymentIntents.js'
 import { ErrorCodes, errorResponse, successResponse } from '../utils/api-response.js'
 import { getCollectionSlugs } from '../utils/collection-slugs.js'
 
-type Fundraiser = { name?: string } & ActionDocument & FundraiserAmounts
+type Fundraiser = { currency?: null | string; name?: string } & ActionDocument & FundraiserAmounts
 
 const bodySchema = z.object({
   amount: z.number().positive(),
@@ -82,16 +83,30 @@ export const fundraiserDonationHandler = (
       return errorResponse(ErrorCodes.NOT_FOUND, 'Fundraiser not found or not published', 404)
     }
 
-    const errors = [
-      ...validateSubmissionData(data, fundraiser.contactFields).errors,
-      ...validateDonation(payments, fundraiser, { amount, data }),
-    ]
+    const currency = payments.currencies.find(({ code }) => code === fundraiser.currency)
+
+    if (!currency) {
+      return errorResponse(
+        ErrorCodes.VALIDATION_ERROR,
+        `Donations in ${fundraiser.currency ?? 'this currency'} are not available`,
+        400,
+      )
+    }
+
+    const errors = [...validateSubmissionData(data, fundraiser.contactFields).errors]
+    const amountError = donationAmountError(fundraiser, amount, currency)
+
+    if (typeof data.email !== 'string' || !data.email) {
+      errors.push('email is required')
+    }
+
+    if (amountError) {
+      errors.push(amountError)
+    }
 
     if (errors.length) {
       return errorResponse(ErrorCodes.VALIDATION_ERROR, [...new Set(errors)].join(', '), 400)
     }
-
-    const currency = findCurrency(payments, fundraiser.currency)!
 
     try {
       // Read, never written here: nothing is saved until the payment succeeds.
@@ -107,7 +122,7 @@ export const fundraiserDonationHandler = (
         where: { email: { equals: data.email } },
       })
 
-      const payment = await createDonationPayment(payments, {
+      const clientSecret = await createDonationPayment(payments, {
         amount: toMinorUnits(amount, currency.decimals),
         currency: currency.code,
         customerId: contact?.stripeCustomerId as string | undefined,
@@ -117,7 +132,7 @@ export const fundraiserDonationHandler = (
 
       return successResponse(
         {
-          clientSecret: payment.clientSecret,
+          clientSecret,
           confirmation: buildConfirmation(fundraiser, 'Thank you for your donation.'),
         },
         201,

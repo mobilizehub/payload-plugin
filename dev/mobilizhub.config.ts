@@ -23,7 +23,7 @@ export const mobilizehub = mobilizehubPlugin({
   // depend on whether dev/.env (which the Payload CLI doesn't read) has a key.
   // Tests use a fake key so they never depend on a real account.
   payments: {
-    currencies: [{ code: 'NZD', decimals: 2, label: 'NZ Dollar', symbol: '$' }],
+    currencies: [{ code: 'NZD', decimals: 2 }],
     stripe:
       process.env.VITEST || !process.env.STRIPE_SECRET_KEY
         ? { secretKey: 'sk_test_unset', webhookSecret: STRIPE_TEST_WEBHOOK_SECRET }

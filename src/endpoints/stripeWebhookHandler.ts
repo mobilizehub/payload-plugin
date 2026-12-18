@@ -1,20 +1,18 @@
 import type { PayloadHandler } from 'payload'
+import type Stripe from 'stripe'
 
-import type { PaymentsPluginConfig } from '../payments/types.js'
+import type { PaymentsPluginConfig } from '../payments/config.js'
 
-import {
-  handleStripeEvent,
-  StripeSignatureError,
-  verifyStripeEvent,
-} from '../payments/stripe/webhook.js'
+import { recordDonationPayment } from '../payments/recordPayment.js'
+import { getStripe } from '../payments/stripe/client.js'
 import { ErrorCodes, errorResponse, successResponse } from '../utils/api-response.js'
 
 /**
  * Receives Stripe's webhooks at `POST /api/webhooks/stripe`.
  *
- * Stripe redelivers any event that doesn't get a 2xx, so the status code is
- * how a handler asks for an event again, for example one that arrived before
- * the event it depends on.
+ * The event is checked against its `Stripe-Signature` header, using the raw
+ * body: re-serialised JSON wouldn't match. Stripe redelivers any event that
+ * doesn't get a 2xx, so a failure here is retried.
  */
 export const stripeWebhookHandler =
   (pluginConfig: PaymentsPluginConfig): PayloadHandler =>
@@ -30,33 +28,36 @@ export const stripeWebhookHandler =
       return errorResponse(ErrorCodes.INTERNAL_ERROR, 'Stripe webhook secret is not configured', 500)
     }
 
-    let event
+    const signature = req.headers.get('stripe-signature')
+
+    if (!signature || !req.text) {
+      logger.warn('Stripe webhook rejected: no signature or body')
+      return errorResponse(ErrorCodes.BAD_REQUEST, 'Missing Stripe-Signature header or body', 400)
+    }
+
+    const stripe = await getStripe(payments)
+    let event: Stripe.Event
 
     try {
-      event = await verifyStripeEvent(req, {
-        ...payments,
-        stripe: { ...payments.stripe, webhookSecret },
-      })
-    } catch (error) {
-      if (error instanceof StripeSignatureError) {
-        logger.warn(`Stripe webhook rejected: ${error.message}`)
-        return errorResponse(ErrorCodes.BAD_REQUEST, error.message, 400)
-      }
-      throw error
+      event = await stripe.webhooks.constructEventAsync(await req.text(), signature, webhookSecret)
+    } catch {
+      logger.warn('Stripe webhook rejected: signature did not verify')
+      return errorResponse(ErrorCodes.BAD_REQUEST, 'Stripe signature did not verify', 400)
     }
 
     try {
-      const result = await handleStripeEvent(event, { pluginConfig, req })
+      if (event.type === 'payment_intent.succeeded') {
+        const result = await recordDonationPayment(pluginConfig, req, event.data.object)
 
-      if (result && result.status >= 400) {
-        return errorResponse(
-          result.code ?? ErrorCodes.INTERNAL_ERROR,
-          result.message ?? 'Stripe event could not be processed',
-          result.status,
+        logger.info(
+          { id: event.id, paymentIntent: event.data.object.id, ...result },
+          result.recorded ? 'Donation recorded' : 'Payment not recorded',
         )
+      } else {
+        logger.info({ id: event.id, type: event.type }, 'Stripe event ignored')
       }
 
-      return successResponse(result?.body ?? { received: true }, result?.status ?? 200)
+      return successResponse({ received: true })
     } catch (error) {
       logger.error({ id: event.id, type: event.type, err: error }, 'Stripe event failed')
       return errorResponse(ErrorCodes.INTERNAL_ERROR, 'Stripe event could not be processed', 500)

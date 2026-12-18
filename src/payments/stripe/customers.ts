@@ -1,6 +1,5 @@
 import type Stripe from 'stripe'
 
-import { isMissingCustomer } from './errors.js'
 
 export type CustomerDetails = {
   /**
@@ -11,6 +10,17 @@ export type CustomerDetails = {
    * The contact's submitted details; `email` is required.
    */
   data: Record<string, unknown>
+}
+
+/**
+ * Whether Stripe rejected a request because the customer it names doesn't
+ * exist in this account and mode: deleted, or saved while using the other
+ * mode's keys (test or live).
+ */
+const isMissingCustomer = (error: unknown): boolean => {
+  const { code, param } = (error ?? {}) as { code?: string; param?: string }
+
+  return code === 'resource_missing' && param === 'customer'
 }
 
 const nameFrom = (data: Record<string, unknown>): string | undefined => {

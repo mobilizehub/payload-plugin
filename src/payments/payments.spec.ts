@@ -1,15 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
+import { donationAmountError } from './amount.js'
 import { contactFromMetadata, contactMetadata } from './metadata.js'
-import { validateDonation } from './validate.js'
-
-const payments = {
-  currencies: [
-    { code: 'NZD', decimals: 2, label: 'NZ Dollar', symbol: '$' },
-    { code: 'JPY', decimals: 0, label: 'Yen', symbol: '¥' },
-  ],
-  stripe: { secretKey: 'sk_test_123' },
-}
 
 describe('contact metadata', () => {
   it('keeps only the standard contact fields', () => {
@@ -39,40 +31,25 @@ describe('contact metadata', () => {
   })
 })
 
-describe('validateDonation', () => {
-  const page = {
-    allowCustomAmount: true,
-    amounts: [{ amount: 10 }, { amount: 25 }],
-    currency: 'NZD',
-    minimumAmount: 5,
-  }
-  const data = { email: 'a@example.com' }
+describe('donationAmountError', () => {
+  const fundraiser = { allowCustomAmount: true, amounts: [{ amount: 10 }, { amount: 25 }], minimumAmount: 5 }
+  const nzd = { code: 'NZD', decimals: 2 }
 
-  it('allows a suggested or custom amount at or above the minimum', () => {
-    expect(validateDonation(payments, page, { amount: 25, data })).toEqual([])
-    expect(validateDonation(payments, page, { amount: 7.5, data })).toEqual([])
+  it('allows suggested and custom amounts at or above the minimum', () => {
+    expect(donationAmountError(fundraiser, 25, nzd)).toBeNull()
+    expect(donationAmountError(fundraiser, 7.5, nzd)).toBeNull()
   })
 
-  it('rejects amounts the page does not allow', () => {
-    expect(validateDonation(payments, page, { amount: 2, data })).toEqual([
-      'Amount must be at least 5',
-    ])
-    expect(validateDonation(payments, page, { amount: 7.505, data })[0]).toMatch(/decimal places/)
-    expect(
-      validateDonation(payments, { ...page, allowCustomAmount: false }, { amount: 30, data }),
-    ).toEqual(['Amount must be one of the suggested amounts'])
-    expect(
-      validateDonation(payments, { ...page, currency: 'JPY' }, { amount: 10.5, data })[0],
-    ).toMatch(/decimal places for JPY/)
-  })
-
-  it('needs an email and a configured currency', () => {
-    expect(validateDonation(payments, page, { amount: 25, data: {} })).toEqual([
-      'email is required',
-    ])
-    expect(validateDonation(payments, { ...page, currency: 'EUR' }, { amount: 25, data })).toEqual(
-      ['Donations in EUR are not available'],
+  it('explains what is wrong with any other amount', () => {
+    expect(donationAmountError(fundraiser, undefined, nzd)).toBe('Choose an amount')
+    expect(donationAmountError(fundraiser, 0, nzd)).toBe('Amount must be more than zero')
+    expect(donationAmountError(fundraiser, 2, nzd)).toBe('Amount must be at least 5')
+    expect(donationAmountError(fundraiser, 7.505, nzd)).toBe(
+      'Amount has too many decimal places for NZD',
+    )
+    expect(donationAmountError(fundraiser, 10.5, { code: 'JPY', decimals: 0 })).toMatch(/JPY/)
+    expect(donationAmountError({ ...fundraiser, allowCustomAmount: false }, 30, nzd)).toBe(
+      'Amount must be one of the suggested amounts',
     )
   })
 })
-

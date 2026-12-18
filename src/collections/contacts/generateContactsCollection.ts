@@ -6,7 +6,6 @@ import type { MobilizehubPluginConfig } from '../../types/index.js'
 
 import { authenticated } from '../../access/authenticated.js'
 import { type CollectionSlugOverrides, getCollectionSlugs } from '../../utils/collection-slugs.js'
-import { stripeIdField } from '../transactions/generateTransactionsCollection.js'
 
 /**
  * Generates country options for the country select field.
@@ -166,12 +165,15 @@ export const generateContactsCollection = (
           ? [
               {
                 fields: [
-                  stripeIdField(contactsConfig.payments, {
+                  {
                     name: 'stripeCustomerId',
+                    type: 'text',
                     // Only the plugin sets it, from Stripe.
                     access: { create: () => false, update: () => false },
+                    admin: { readOnly: true },
+                    index: true,
                     label: 'Stripe customer',
-                  }),
+                  } satisfies Field,
                   {
                     name: 'transactions',
                     type: 'join',
@@ -182,7 +184,7 @@ export const generateContactsCollection = (
                     on: 'contact',
                   } satisfies Field,
                 ],
-                label: 'Payments',
+                label: 'Transactions',
               },
             ]
           : []),

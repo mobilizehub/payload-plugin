@@ -49,13 +49,6 @@ export async function getStripe({ stripe }: StripeConfig): Promise<Stripe> {
     appInfo: { name: '@mobilizehub/payload-plugin' },
   })
 
-  // Another call may have created one while the import was in flight.
-  const raced = clients.get(stripe.secretKey)
-
-  if (raced) {
-    return raced
-  }
-
   clients.set(stripe.secretKey, client)
 
   return client

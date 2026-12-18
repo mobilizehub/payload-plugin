@@ -1,6 +1,6 @@
 import type { CollectionAfterChangeHook } from 'payload'
 
-import type { PaymentsPluginConfig } from './types.js'
+import type { PaymentsPluginConfig } from './config.js'
 
 import { getActionDefinitions, relationID } from '../actions/definitions.js'
 import { createSendAutoresponseHook } from '../actions/hooks/sendAutoresponse.js'

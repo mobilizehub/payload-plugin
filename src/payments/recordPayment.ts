@@ -1,7 +1,7 @@
 import type { PayloadRequest } from 'payload'
 import type Stripe from 'stripe'
 
-import type { PaymentsPluginConfig } from './types.js'
+import type { PaymentsPluginConfig } from './config.js'
 
 import { getCollectionSlugs } from '../utils/collection-slugs.js'
 import { upsertContact } from '../utils/contacts.js'

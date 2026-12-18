@@ -44,13 +44,11 @@ describe('Stripe client', () => {
     })
   })
 
-  it('creates one client per key, even when called concurrently', async () => {
+  it('creates one client per key', async () => {
     const { getStripe } = await import('./client.js')
 
-    const [a, b] = await Promise.all([
-      getStripe(config('sk_test_123')),
-      getStripe(config('sk_test_123')),
-    ])
+    const a = await getStripe(config('sk_test_123'))
+    const b = await getStripe(config('sk_test_123'))
     const other = await getStripe(config('sk_test_456'))
 
     expect(a).toBe(b)

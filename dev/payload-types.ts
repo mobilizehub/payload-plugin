@@ -1313,14 +1313,13 @@ export interface Broadcast {
  */
 export interface Transaction {
   id: number;
-  fundraiser?: (number | null) | Fundraiser;
-  contact?: (number | null) | Contact;
-  status: 'succeeded' | 'refunded';
-  source: 'stripe' | 'manual';
-  createdAt: string;
   amount: number;
   currency: string;
   frequency: 'one-off' | 'monthly' | 'yearly';
+  status: 'succeeded' | 'refunded';
+  source: 'stripe' | 'manual';
+  contact?: (number | null) | Contact;
+  fundraiser?: (number | null) | Fundraiser;
   amountRefunded?: number | null;
   stripePaymentIntentId?: string | null;
   stripeInvoiceId?: string | null;
@@ -1342,6 +1341,7 @@ export interface Transaction {
       }[]
     | null;
   updatedAt: string;
+  createdAt: string;
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
@@ -1356,6 +1356,7 @@ export interface Fundraiser {
   headline?: string | null;
   content?: LexicalRichText<LexicalNodes_A61051A9> | null;
   currency: 'NZD';
+  currencyDecimals?: number | null;
   amounts?:
     | {
         amount: number;
@@ -2301,14 +2302,13 @@ export interface LettersSelect<T extends boolean = true> {
  * via the `definition` "transactions_select".
  */
 export interface TransactionsSelect<T extends boolean = true> {
-  fundraiser?: T;
-  contact?: T;
-  status?: T;
-  source?: T;
-  createdAt?: T;
   amount?: T;
   currency?: T;
   frequency?: T;
+  status?: T;
+  source?: T;
+  contact?: T;
+  fundraiser?: T;
   amountRefunded?: T;
   stripePaymentIntentId?: T;
   stripeInvoiceId?: T;
@@ -2322,6 +2322,7 @@ export interface TransactionsSelect<T extends boolean = true> {
         id?: T;
       };
   updatedAt?: T;
+  createdAt?: T;
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
@@ -2335,6 +2336,7 @@ export interface FundraisersSelect<T extends boolean = true> {
   headline?: T;
   content?: T;
   currency?: T;
+  currencyDecimals?: T;
   amounts?:
     | T
     | {

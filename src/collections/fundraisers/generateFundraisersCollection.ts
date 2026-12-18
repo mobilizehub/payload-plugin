@@ -49,8 +49,22 @@ export const createFundraiserFields = (payments: PaymentsConfig): Field[] => [
     name: 'currency',
     type: 'select',
     defaultValue: payments.defaultCurrency ?? payments.currencies[0]?.code,
-    options: payments.currencies.map(({ code, label }) => ({ label, value: code })),
+    options: payments.currencies.map(({ code }) => code),
     required: true,
+  },
+  {
+    // The currency's decimals from the plugin config, so the site's form
+    // converts amounts the same way the server does.
+    name: 'currencyDecimals',
+    type: 'number',
+    admin: { hidden: true },
+    hooks: {
+      afterRead: [
+        ({ siblingData }) =>
+          payments.currencies.find(({ code }) => code === siblingData?.currency)?.decimals,
+      ],
+    },
+    virtual: true,
   },
   {
     name: 'amounts',

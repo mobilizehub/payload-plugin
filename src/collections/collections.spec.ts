@@ -43,7 +43,7 @@ const renamed = {
   lettersOverrides: { slug: 'mh-letters' },
   letterSubmissionsOverrides: { slug: 'mh-letter-submissions' },
   payments: {
-    currencies: [{ code: 'NZD', decimals: 2, label: 'NZ Dollar', symbol: '$' }],
+    currencies: [{ code: 'NZD', decimals: 2 }],
     stripe: { secretKey: 'sk_test_123' },
   },
   petitionSignaturesOverrides: { slug: 'mh-petition-signatures' },
@@ -148,8 +148,8 @@ describe('collection config', () => {
 describe('fundraisers', () => {
   const payments = {
     currencies: [
-      { code: 'NZD', decimals: 2, label: 'NZ Dollar', symbol: '$' },
-      { code: 'JPY', decimals: 0, label: 'Yen', symbol: '¥' },
+      { code: 'NZD', decimals: 2 },
+      { code: 'JPY', decimals: 0 },
     ],
     stripe: { secretKey: 'sk_test_123' },
   }
@@ -180,10 +180,10 @@ describe('fundraisers', () => {
   const page = { allowCustomAmount: true, currency: 'NZD', minimumAmount: 5 }
 
   it('defaults to the default currency and offers the configured ones', () => {
-    const currency = find(collection.fields, 'currency') as { defaultValue: string; options: { value: string }[] }
+    const currency = find(collection.fields, 'currency') as { defaultValue: string; options: string[] }
 
     expect(currency.defaultValue).toBe('NZD')
-    expect(currency.options.map((o) => o.value)).toEqual(['NZD', 'JPY'])
+    expect(currency.options).toEqual(['NZD', 'JPY'])
   })
 
   it('rejects amounts below the minimum or more precise than the currency', () => {
@@ -205,7 +205,7 @@ describe('fundraisers', () => {
     expect(validate('defaultAmount', 30, page)).toBe(true)
   })
 
-  it('is added with payments, unless donations are turned off', async () => {
+  it('is added with payments, unless fundraisers are turned off', async () => {
     const slugsFor = async (options: Record<string, unknown>) =>
       (
         await buildConfig({
@@ -219,7 +219,7 @@ describe('fundraisers', () => {
 
     expect(await slugsFor({})).not.toContain('fundraisers')
     expect(await slugsFor({ payments })).toContain('fundraisers')
-    expect(await slugsFor({ payments: { ...payments, donations: false } })).not.toContain(
+    expect(await slugsFor({ payments: { ...payments, fundraisers: false } })).not.toContain(
       'fundraisers',
     )
   })
@@ -227,7 +227,7 @@ describe('fundraisers', () => {
 
 describe('transactions', () => {
   const payments = {
-    currencies: [{ code: 'NZD', decimals: 2, label: 'NZ Dollar', symbol: '$' }],
+    currencies: [{ code: 'NZD', decimals: 2 }],
     stripe: { secretKey: 'sk_live_123' },
   }
   const collection = generateTransactionsCollection({ email: () => email, payments })
@@ -252,19 +252,16 @@ describe('transactions', () => {
     }
   })
 
-  it('links Stripe IDs to the Dashboard in the mode of the key', () => {
-    const f = field('stripePaymentIntentId')
-    const components = f && 'admin' in f ? f.admin?.components : undefined
-
-    expect(components).toMatchObject({
-      Field: {
+  it("adds a View in Stripe button for the PaymentIntent, in the key's mode", () => {
+    expect(collection.admin?.components?.edit?.beforeDocumentControls).toEqual([
+      {
         clientProps: { mode: 'live' },
-        path: '@mobilizehub/payload-plugin/client#StripeLinkField',
+        path: '@mobilizehub/payload-plugin/client#ViewInStripeButton',
       },
-    })
+    ])
   })
 
-  it('is only added, with the Payments tab on contacts, when payments are on', async () => {
+  it('is only added, with the Transactions tab on contacts, when payments are on', async () => {
     const build = (options: MobilizehubPluginConfig) =>
       buildConfig({
         collections: [{ slug: 'users', auth: true, fields: [] }],
@@ -283,9 +280,9 @@ describe('transactions', () => {
     const on = await build({ email: () => email, payments })
 
     expect(off.collections.map((c) => c.slug)).not.toContain('transactions')
-    expect(tabsOf(off)).not.toContain('Payments')
+    expect(tabsOf(off)).not.toContain('Transactions')
     expect(on.collections.map((c) => c.slug)).toContain('transactions')
-    expect(tabsOf(on)).toContain('Payments')
+    expect(tabsOf(on)).toContain('Transactions')
   })
 })
 

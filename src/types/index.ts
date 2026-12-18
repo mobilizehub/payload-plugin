@@ -142,8 +142,6 @@ export type Currency = {
    * 2500.
    */
   decimals: number
-  label: string
-  symbol: string
 }
 
 /**
@@ -163,7 +161,7 @@ export type PaymentsConfig = {
    * Set to false to turn off fundraisers.
    * @default true
    */
-  donations?: boolean
+  fundraisers?: boolean
   /**
    * Set to false to turn off membership types, membership pages and the
    * membership status on contacts.
@@ -177,8 +175,8 @@ export type PaymentsConfig = {
      */
     secretKey: string
     /**
-     * The webhook endpoint's signing secret (`whsec_…`). From Connect Stripe
-     * in the admin, or from `stripe listen` locally.
+     * The webhook endpoint's signing secret (`whsec_…`). From the endpoint
+     * added in the Stripe Dashboard, or from `stripe listen` locally.
      */
     webhookSecret?: string
   }

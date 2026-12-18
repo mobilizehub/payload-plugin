@@ -5,7 +5,7 @@ import configPromise from '@payload-config'
 import { createPayloadRequest, getPayload } from 'payload'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 
-import type { PaymentsPluginConfig } from '../src/payments/types.js'
+import type { PaymentsPluginConfig } from '../src/payments/config.js'
 import type { EmailMessage, MobilizehubPluginConfig } from '../src/types/index.js'
 
 import { MetricsCards } from '../src/components/broadcast-metrics-card.js'
@@ -21,7 +21,6 @@ import { sendBroadcastHandler } from '../src/endpoints/sendBroadcastHandler.js'
 import { stripeWebhookHandler } from '../src/endpoints/stripeWebhookHandler.js'
 import { unsubscribeHandler } from '../src/endpoints/unsubscribeHandler.js'
 import { getStripe } from '../src/payments/stripe/client.js'
-import { stripeEventHandlers } from '../src/payments/stripe/webhook.js'
 import { createSendBroadcastsTask } from '../src/tasks/sendBroadcastsTask.js'
 import { createSendEmailTask } from '../src/tasks/sendEmailTask.js'
 import { generateUnsubscribeToken } from '../src/utils/unsubscribe-token.js'
@@ -1263,18 +1262,18 @@ describe('Stripe webhook', () => {
     expect((await webhook()(req)).status).toBe(400)
   })
 
-  it("passes on a handler's request to redeliver, and fails when a handler throws", async () => {
-    const original = stripeEventHandlers['payment_intent.succeeded']
+  it('fails, so Stripe redelivers, when recording the payment throws', async () => {
+    const event = stripeEvent('payment_intent.succeeded', {
+      id: 'pi_test_webhook_fails',
+      metadata: { mobilizehub_fundraiser: '1' },
+      object: 'payment_intent',
+    })
+    const find = vi.spyOn(payload, 'find').mockRejectedValueOnce(new Error('boom'))
 
     try {
-      stripeEventHandlers['payment_intent.succeeded'] = () =>
-        Promise.resolve({ code: 'NOT_READY', message: 'Too early', status: 503 })
-      expect((await webhook()(await signedStripeRequest(payload, succeeded()))).status).toBe(503)
-
-      stripeEventHandlers['payment_intent.succeeded'] = () => Promise.reject(new Error('boom'))
-      expect((await webhook()(await signedStripeRequest(payload, succeeded()))).status).toBe(500)
+      expect((await webhook()(await signedStripeRequest(payload, event))).status).toBe(500)
     } finally {
-      stripeEventHandlers['payment_intent.succeeded'] = original
+      find.mockRestore()
     }
   })
 
@@ -1483,10 +1482,20 @@ describe('starting a donation', () => {
     const page = await fundraiser()
     const fixed = await fundraiser({ allowCustomAmount: false })
     const draft = await fundraiser({ status: 'draft' })
+    const optionalEmail = await fundraiser({
+      contactFields: [{ blockType: 'email', label: 'Email', required: false }],
+    })
     const stripe = await mockStripe()
 
     try {
-      expect((await start({ amount: 2, data, fundraiserId: page.id })).status).toBe(400)
+      const tooSmall = await start({ amount: 2, data, fundraiserId: page.id })
+      expect(tooSmall.status).toBe(400)
+      expect((await tooSmall.json()).error.message).toBe('Amount must be at least 5')
+
+      const noEmail = await start({ amount: 25, data: { firstName: 'Gia' }, fundraiserId: optionalEmail.id })
+      expect(noEmail.status).toBe(400)
+      expect((await noEmail.json()).error.message).toBe('email is required')
+
       expect((await start({ amount: 30, data, fundraiserId: fixed.id })).status).toBe(400)
       expect(
         (await start({ amount: 25, data: { email: 'a@example.com' }, fundraiserId: page.id }))
@@ -1696,4 +1705,5 @@ describe('recording a donation', () => {
     expect((await deliver(event)).status).toBe(200)
     expect(await transactionsFor(event.data.object.id)).toHaveLength(0)
   })
+
 })

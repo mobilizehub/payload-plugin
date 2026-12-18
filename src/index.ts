@@ -30,7 +30,7 @@ import { sendBroadcastHandler } from './endpoints/sendBroadcastHandler.js'
 import { sendTestEmailHandler } from './endpoints/sendTestBroadcastHandler.js'
 import { stripeWebhookHandler } from './endpoints/stripeWebhookHandler.js'
 import { unsubscribeHandler } from './endpoints/unsubscribeHandler.js'
-import { donationsEnabled } from './payments/config.js'
+import { fundraisersEnabled } from './payments/config.js'
 import { createSendBroadcastsTask } from './tasks/sendBroadcastsTask.js'
 import { createSendEmailTask } from './tasks/sendEmailTask.js'
 
@@ -69,7 +69,7 @@ export const mobilizehubPlugin =
       ...(pluginOptions.payments
         ? [generateTransactionsCollection({ ...pluginOptions, payments: pluginOptions.payments })]
         : []),
-      ...(pluginOptions.payments && donationsEnabled(pluginOptions)
+      ...(pluginOptions.payments && fundraisersEnabled(pluginOptions)
         ? [generateFundraisersCollection({ ...pluginOptions, payments: pluginOptions.payments })]
         : []),
     )
@@ -141,7 +141,7 @@ export const mobilizehubPlugin =
       })
     }
 
-    if (pluginOptions.payments && donationsEnabled(pluginOptions)) {
+    if (pluginOptions.payments && fundraisersEnabled(pluginOptions)) {
       endpoints.push({
         handler: fundraiserDonationHandler({ ...pluginOptions, payments: pluginOptions.payments }),
         method: 'post',
