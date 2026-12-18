@@ -24,6 +24,8 @@ const publishableKey = process.env.NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY
 // Loaded once, outside render, as Stripe recommends.
 const stripePromise = publishableKey ? loadStripe(publishableKey) : null
 
+const frequencyLabels = { monthly: 'Monthly', 'one-off': 'Once', yearly: 'Yearly' }
+
 // Hides Link, Stripe's "save my info for faster checkout".
 const paymentElementOptions = { wallets: { link: 'never' } } as const
 
@@ -49,7 +51,8 @@ function PaymentForm({
   legend,
   submitButtonLabel,
 }: Omit<Props, 'fundraiser'>) {
-  const { amount, donate, error, fundraiser, ready, setAmount, status } = useFundraiser()
+  const { amount, donate, error, frequency, fundraiser, ready, setAmount, setFrequency, status } =
+    useFundraiser()
   const [data, setData] = useState<Record<string, unknown>>({})
 
   const amounts = (fundraiser.amounts ?? []).map((option) => option.amount)
@@ -59,6 +62,9 @@ function PaymentForm({
     new Intl.NumberFormat('en-NZ', { currency: fundraiser.currency, style: 'currency' }).format(
       value,
     )
+
+  const frequencies = fundraiser.frequencies ?? ['one-off']
+  const per = { monthly: ' a month', 'one-off': '', yearly: ' a year' }[frequency]
 
   const setValue = (key: string, value: unknown) => setData((prev) => ({ ...prev, [key]: value }))
 
@@ -85,6 +91,23 @@ function PaymentForm({
     >
       <fieldset style={{ display: 'grid', gap: 12 }}>
         {legend && <legend>{legend}</legend>}
+
+        {frequencies.length > 1 && (
+          <div role="radiogroup" style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
+            {frequencies.map((option) => (
+              <label key={option}>
+                <input
+                  aria-label={frequencyLabels[option]}
+                  checked={frequency === option}
+                  name="frequency"
+                  onChange={() => setFrequency(option)}
+                  type="radio"
+                />{' '}
+                {frequencyLabels[option]}
+              </label>
+            ))}
+          </div>
+        )}
 
         <div role="radiogroup" style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
           {amounts.map((option) => (
@@ -131,7 +154,7 @@ function PaymentForm({
           <button disabled={!ready || status === 'submitting'} type="submit">
             {status === 'submitting'
               ? 'Processing…'
-              : `${submitButtonLabel || 'Donate'}${amount ? ` ${format(amount)}` : ''}`}
+              : `${submitButtonLabel || 'Donate'}${amount ? ` ${format(amount)}${per}` : ''}`}
           </button>
         </div>
       </fieldset>

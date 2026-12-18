@@ -1,5 +1,6 @@
 import type { PaymentIntent, Stripe, StripeElements } from '@stripe/stripe-js'
 
+import type { Frequency } from '../payments/frequencies.js'
 import type { CreatedDonation, DonationArgs } from '../react/donate.js'
 
 import { toMinorUnits } from '../helpers/currency.js'
@@ -20,6 +21,8 @@ export type FundraiserDetails = {
    */
   currencyDecimals?: null | number
   defaultAmount?: null | number
+  defaultFrequency?: Frequency | null
+  frequencies?: Frequency[] | null
   id: number | string
   minimumAmount?: null | number
   /**
@@ -46,6 +49,12 @@ export const currencyOf = (fundraiser: FundraiserDetails): { code: string; decim
  */
 export const initialAmount = (fundraiser: FundraiserDetails): number | undefined =>
   fundraiser.defaultAmount ?? fundraiser.amounts?.[0]?.amount ?? undefined
+
+/**
+ * The frequency to start with: the fundraiser's default, otherwise its first.
+ */
+export const initialFrequency = (fundraiser: FundraiserDetails): Frequency =>
+  fundraiser.defaultFrequency ?? fundraiser.frequencies?.[0] ?? 'one-off'
 
 /**
  * The amount for Elements, in the currency's smallest unit. Elements rejects

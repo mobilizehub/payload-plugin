@@ -1388,11 +1388,21 @@ describe('starting a donation', () => {
       } as never),
       vi.spyOn(stripe.customers, 'list').mockResolvedValue({ data: [] } as never),
       vi.spyOn(stripe.customers, 'create').mockResolvedValue({ id: 'cus_test_new' } as never),
+      vi.spyOn(stripe.subscriptions, 'create').mockResolvedValue({
+        id: 'sub_test_123',
+        latest_invoice: { confirmation_secret: { client_secret: 'pi_test_sub_secret_abc' } },
+      } as never),
+      vi.spyOn(stripe.products, 'create').mockResolvedValue({ id: 'prod_test_new' } as never),
+      vi
+        .spyOn(stripe.products, 'retrieve')
+        .mockResolvedValue({ id: 'prod_test_new', active: true } as never),
     ] as const
 
     return {
       createCustomer: mocks[2],
       createIntent: mocks[0],
+      createProduct: mocks[4],
+      createSubscription: mocks[3],
       restore: () => mocks.forEach((mock) => mock.mockRestore()),
     }
   }
@@ -1446,6 +1456,70 @@ describe('starting a donation', () => {
           })
         ).totalDocs,
       ).toBe(0)
+    } finally {
+      stripe.restore()
+    }
+  })
+
+  it('starts a monthly gift as a subscription against the page\'s one Product', async () => {
+    const page = await fundraiser({ frequencies: ['one-off', 'monthly'] })
+    const stripe = await mockStripe()
+
+    try {
+      const response = await start({ amount: 10, data, frequency: 'monthly', fundraiserId: page.id })
+
+      expect(response.status).toBe(201)
+      expect((await response.json()).data.clientSecret).toBe('pi_test_sub_secret_abc')
+      expect(stripe.createIntent).not.toHaveBeenCalled()
+      expect(stripe.createProduct).toHaveBeenCalledWith({
+        name: page.name,
+        metadata: { mobilizehub_fundraiser: String(page.id) },
+      })
+      expect(stripe.createSubscription.mock.calls[0]?.[0]).toEqual({
+        customer: 'cus_test_new',
+        description: page.name,
+        expand: ['latest_invoice.confirmation_secret'],
+        items: [
+          {
+            price_data: {
+              currency: 'nzd',
+              product: 'prod_test_new',
+              recurring: { interval: 'month' },
+              unit_amount: 1000,
+            },
+          },
+        ],
+        metadata: {
+          contact_email: 'giver@example.com',
+          contact_firstName: 'Gia',
+          mobilizehub_frequency: 'monthly',
+          mobilizehub_fundraiser: String(page.id),
+        },
+        payment_behavior: 'default_incomplete',
+        payment_settings: { save_default_payment_method: 'on_subscription' },
+      })
+
+      // The Product is saved on the page and reused for the next gift.
+      const saved = await payload.findByID({ id: page.id, collection: 'fundraisers', overrideAccess: true })
+      expect(saved.stripeProductId).toBe('prod_test_new')
+
+      await start({ amount: 20, data, frequency: 'monthly', fundraiserId: page.id })
+      expect(stripe.createProduct).toHaveBeenCalledTimes(1)
+    } finally {
+      stripe.restore()
+    }
+  })
+
+  it('rejects a frequency the fundraiser does not offer', async () => {
+    const page = await fundraiser()
+    const stripe = await mockStripe()
+
+    try {
+      const response = await start({ amount: 25, data, frequency: 'yearly', fundraiserId: page.id })
+
+      expect(response.status).toBe(400)
+      expect((await response.json()).error.message).toBe("This fundraiser doesn't take yearly donations")
+      expect(stripe.createSubscription).not.toHaveBeenCalled()
     } finally {
       stripe.restore()
     }

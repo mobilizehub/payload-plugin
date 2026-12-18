@@ -49,6 +49,8 @@ export default async function Page({ params }: { params: Promise<{ slug: string 
           currency: fundraiser.currency,
           currencyDecimals: fundraiser.currencyDecimals,
           defaultAmount: fundraiser.defaultAmount,
+          defaultFrequency: fundraiser.defaultFrequency,
+          frequencies: fundraiser.frequencies,
           minimumAmount: fundraiser.minimumAmount,
           url: fundraiser.url,
         }}

@@ -11,6 +11,12 @@ export type DonationArgs = {
    */
   data: Record<string, unknown>
   /**
+   * One of the fundraiser's frequencies. Monthly and yearly start a Stripe
+   * subscription.
+   * @default 'one-off'
+   */
+  frequency?: 'monthly' | 'one-off' | 'yearly'
+  /**
    * The fundraiser's ID.
    */
   fundraiserId: number | string
@@ -45,8 +51,9 @@ type DonationResponse = {
 }
 
 /**
- * Starts a one-off donation to a fundraiser and returns the client secret to
- * confirm it with, using Stripe's Payment Element. Nothing is recorded until
+ * Starts a donation to a fundraiser and returns the client secret to confirm
+ * it with, using Stripe's Payment Element. For monthly and yearly gifts it's
+ * the subscription's first invoice, confirmed the same way. Nothing is recorded until
  * Stripe confirms the payment.
  *
  * Doesn't need Stripe's packages, so a site can confirm the payment however
@@ -73,10 +80,11 @@ type DonationResponse = {
 export async function createDonation({
   amount,
   data,
+  frequency,
   fundraiserId,
 }: DonationArgs): Promise<CreatedDonation> {
   const response = await fetch(apiUrl, {
-    body: JSON.stringify({ amount, data, fundraiserId }),
+    body: JSON.stringify({ amount, data, frequency, fundraiserId }),
     headers: {
       'Content-Type': 'application/json',
     },

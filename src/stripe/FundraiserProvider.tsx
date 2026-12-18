@@ -5,6 +5,7 @@ import type { Stripe, StripeElementsOptionsMode } from '@stripe/stripe-js'
 import { Elements, useElements, useStripe } from '@stripe/react-stripe-js'
 import React, { createContext, useContext, useEffect, useRef, useState } from 'react'
 
+import type { Frequency } from '../payments/frequencies.js'
 import type { CreatedDonation } from '../react/donate.js'
 import type { DonationStatus, FundraiserDetails } from './fundraiser.js'
 
@@ -13,6 +14,7 @@ import {
   currencyOf,
   elementsAmount,
   initialAmount,
+  initialFrequency,
   pageWithoutReturnParams,
   payDonation,
   returnStatus,
@@ -41,12 +43,17 @@ export type FundraiserContextValue = {
    * A message fit to show the contact, when `status` is 'failed'.
    */
   error: null | string
+  /**
+   * How often the contact gives, one of the fundraiser's frequencies.
+   */
+  frequency: Frequency
   fundraiser: FundraiserDetails
   /**
    * Whether Stripe.js and Elements have loaded.
    */
   ready: boolean
   setAmount: (amount: number | undefined) => void
+  setFrequency: (frequency: Frequency) => void
   /**
    * - 'idle': nothing tried yet
    * - 'submitting': checking, starting or confirming the payment
@@ -98,15 +105,19 @@ const goTo = (url: string) => {
 function FundraiserState({
   amount,
   children,
+  frequency,
   fundraiser,
   navigate = goTo,
   returnUrl,
   setAmount,
+  setFrequency,
 }: {
   amount: number | undefined
   children: React.ReactNode
+  frequency: Frequency
   fundraiser: FundraiserDetails
   setAmount: (amount: number | undefined) => void
+  setFrequency: (frequency: Frequency) => void
 } & DonationOptions) {
   const stripe = useStripe()
   const elements = useElements()
@@ -143,6 +154,14 @@ function FundraiserState({
 
   const amountError = donationAmountError(fundraiser, amount, currencyOf(fundraiser))
 
+  // A new choice clears a failed attempt; the next one starts afresh.
+  const startOver = () => {
+    if (status === 'failed') {
+      setError(null)
+      setStatus('idle')
+    }
+  }
+
   const fail = (message: string) => {
     setError(message)
     setStatus('failed')
@@ -161,7 +180,7 @@ function FundraiserState({
     setStatus('submitting')
 
     try {
-      const args = { amount, data, fundraiserId: fundraiser.id }
+      const args = { amount, data, frequency, fundraiserId: fundraiser.id }
       const key = JSON.stringify(args)
       const outcome = await payDonation({
         ...args,
@@ -191,15 +210,16 @@ function FundraiserState({
     amountError,
     donate,
     error,
+    frequency,
     fundraiser,
     ready: Boolean(stripe && elements),
     setAmount: (next) => {
-      if (status === 'failed') {
-        setError(null)
-        setStatus('idle')
-      }
-
+      startOver()
       setAmount(next)
+    },
+    setFrequency: (next) => {
+      startOver()
+      setFrequency(next)
     },
     status,
   }
@@ -251,6 +271,7 @@ export function FundraiserProvider({
   stripe,
 }: FundraiserProviderProps) {
   const [amount, setAmount] = useState<number | undefined>(() => initialAmount(fundraiser))
+  const [frequency, setFrequency] = useState<Frequency>(() => initialFrequency(fundraiser))
 
   return (
     <Elements
@@ -258,16 +279,18 @@ export function FundraiserProvider({
         ...elementsOptions,
         amount: elementsAmount(fundraiser, amount),
         currency: fundraiser.currency.toLowerCase(),
-        mode: 'payment',
+        mode: frequency === 'one-off' ? 'payment' : 'subscription',
       }}
       stripe={stripe}
     >
       <FundraiserState
         amount={amount}
+        frequency={frequency}
         fundraiser={fundraiser}
         navigate={navigate}
         returnUrl={returnUrl}
         setAmount={setAmount}
+        setFrequency={setFrequency}
       >
         {children}
       </FundraiserState>

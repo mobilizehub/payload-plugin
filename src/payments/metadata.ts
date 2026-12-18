@@ -6,6 +6,12 @@ import { CONTACT_FIELD_DEFINITIONS } from '../fields/contact-fields.js'
  */
 export const FUNDRAISER_METADATA_KEY = 'mobilizehub_fundraiser'
 
+/**
+ * The metadata key holding a recurring donation's frequency, on its
+ * subscription. One-off donations don't set it.
+ */
+export const FREQUENCY_METADATA_KEY = 'mobilizehub_frequency'
+
 const CONTACT_PREFIX = 'contact_'
 
 /**

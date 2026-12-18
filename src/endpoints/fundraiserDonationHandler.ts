@@ -10,15 +10,24 @@ import type { CollectionSlugOverrides } from '../utils/collection-slugs.js'
 import { buildConfirmation, validateSubmissionData } from '../actions/createSubmissionHandler.js'
 import { toMinorUnits } from '../helpers/currency.js'
 import { donationAmountError } from '../payments/amount.js'
-import { createDonationPayment } from '../payments/stripe/paymentIntents.js'
+import { getStripe } from '../payments/stripe/client.js'
+import { createDonationPayment, createDonationSubscription } from '../payments/stripe/donations.js'
+import { fundraiserProduct } from '../payments/stripe/products.js'
 import { ErrorCodes, errorResponse, successResponse } from '../utils/api-response.js'
 import { getCollectionSlugs } from '../utils/collection-slugs.js'
 
-type Fundraiser = { currency?: null | string; name?: string } & ActionDocument & FundraiserAmounts
+type Fundraiser = {
+  currency?: null | string
+  frequencies?: null | string[]
+  name?: string
+  stripeProductId?: null | string
+} & ActionDocument &
+  FundraiserAmounts
 
 const bodySchema = z.object({
   amount: z.number().positive(),
   data: z.record(z.string(), z.unknown()),
+  frequency: z.enum(['one-off', 'monthly', 'yearly']).default('one-off'),
   fundraiserId: z.union([z.string(), z.number()]),
 })
 
@@ -76,7 +85,7 @@ export const fundraiserDonationHandler = (
       )
     }
 
-    const { amount, data, fundraiserId } = parsed.data
+    const { amount, data, frequency, fundraiserId } = parsed.data
     const fundraiser = await findPublishedFundraiser(req, fundraisers, fundraiserId)
 
     if (!fundraiser) {
@@ -104,6 +113,10 @@ export const fundraiserDonationHandler = (
       errors.push(amountError)
     }
 
+    if (!(fundraiser.frequencies ?? ['one-off']).includes(frequency)) {
+      errors.push(`This fundraiser doesn't take ${frequency} donations`)
+    }
+
     if (errors.length) {
       return errorResponse(ErrorCodes.VALIDATION_ERROR, [...new Set(errors)].join(', '), 400)
     }
@@ -122,13 +135,38 @@ export const fundraiserDonationHandler = (
         where: { email: { equals: data.email } },
       })
 
-      const clientSecret = await createDonationPayment(payments, {
+      const name = fundraiser.name || `Fundraiser ${fundraiser.id}`
+      const args = {
         amount: toMinorUnits(amount, currency.decimals),
         currency: currency.code,
         customerId: contact?.stripeCustomerId as string | undefined,
         data,
-        fundraiser: { id: fundraiser.id, name: fundraiser.name || `Fundraiser ${fundraiser.id}` },
-      })
+        fundraiser: { id: fundraiser.id, name },
+      }
+
+      let clientSecret: string
+
+      if (frequency === 'one-off') {
+        clientSecret = await createDonationPayment(payments, args)
+      } else {
+        const product = await fundraiserProduct(await getStripe(payments), { ...fundraiser, name })
+
+        if (product.created) {
+          await req.payload.update({
+            id: fundraiser.id,
+            collection: fundraisers,
+            data: { stripeProductId: product.id },
+            overrideAccess: true,
+            req,
+          })
+        }
+
+        clientSecret = await createDonationSubscription(payments, {
+          ...args,
+          frequency,
+          productId: product.id,
+        })
+      }
 
       return successResponse(
         {
@@ -138,7 +176,7 @@ export const fundraiserDonationHandler = (
         201,
       )
     } catch (error) {
-      logger.error({ err: error, fundraiser: fundraiser.id }, 'Stripe PaymentIntent not created')
+      logger.error({ err: error, fundraiser: fundraiser.id }, 'Stripe payment not started')
       return errorResponse(ErrorCodes.INTERNAL_ERROR, 'Could not start the donation', 502)
     }
   }
