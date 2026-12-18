@@ -3,7 +3,7 @@ import type Stripe from 'stripe'
 
 import type { PaymentsPluginConfig } from '../payments/config.js'
 
-import { recordDonationPayment } from '../payments/recordPayment.js'
+import { recordDonationPayment, recordInvoicePayment } from '../payments/recordPayment.js'
 import { recordRefund } from '../payments/recordRefund.js'
 import { getStripe } from '../payments/stripe/client.js'
 import { ErrorCodes, errorResponse, successResponse } from '../utils/api-response.js'
@@ -53,6 +53,13 @@ export const stripeWebhookHandler =
         logger.info(
           { id: event.id, paymentIntent: event.data.object.id, ...result },
           result.recorded ? 'Donation recorded' : 'Payment not recorded',
+        )
+      } else if (event.type === 'invoice.paid') {
+        const result = await recordInvoicePayment(pluginConfig, req, event.data.object)
+
+        logger.info(
+          { id: event.id, invoice: event.data.object.id, ...result },
+          result.recorded ? 'Recurring donation payment recorded' : 'Invoice not recorded',
         )
       } else if (event.type === 'charge.refunded') {
         const result = await recordRefund(

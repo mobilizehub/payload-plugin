@@ -1797,6 +1797,107 @@ describe('recording a donation', () => {
     return vi.spyOn(stripe.paymentIntents, 'retrieve').mockResolvedValue(paymentIntent as never)
   }
 
+  const day = 24 * 60 * 60
+
+  const invoicePaid = (
+    subscription: string,
+    metadata: Record<string, string>,
+    extra: Record<string, unknown> = {},
+  ) => {
+    const now = Math.floor(Date.now() / 1000)
+
+    return stripeEvent('invoice.paid', {
+      id: `in_test_${Date.now()}_${++sequence}`,
+      amount_paid: 1000,
+      billing_reason: 'subscription_create',
+      created: now,
+      currency: 'nzd',
+      customer: `cus_test_${sequence}`,
+      lines: { data: [{ period: { end: now + 30 * day, start: now } }] },
+      object: 'invoice',
+      parent: {
+        type: 'subscription_details',
+        subscription_details: { metadata, subscription },
+      },
+      status_transitions: { paid_at: now },
+      ...extra,
+    })
+  }
+
+  const mockInvoicePayments = async () => {
+    // The webhook uses this same client, created once per key.
+    const stripe = await getStripe({ stripe: { secretKey: 'sk_test_unset' } })
+
+    return vi.spyOn(stripe.invoicePayments, 'list').mockImplementation(
+      (params) =>
+        Promise.resolve({
+          data: [{ payment: { type: 'payment_intent', payment_intent: `pi_for_${params?.invoice}` } }],
+        }) as never,
+    )
+  }
+
+  it("records a monthly gift's first payment with its subscription", async () => {
+    const page = await fundraiser()
+    const email = `monthly-${Date.now()}@example.com`
+    const subscription = `sub_test_${Date.now()}`
+    const event = invoicePaid(subscription, {
+      contact_email: email,
+      mobilizehub_frequency: 'monthly',
+      mobilizehub_fundraiser: String(page.id),
+    })
+    const invoicePayments = await mockInvoicePayments()
+
+    try {
+      expect((await deliver(event)).status).toBe(200)
+
+      const {
+        docs: [transaction],
+      } = await payload.find({
+        collection: 'transactions',
+        overrideAccess: true,
+        where: { stripeInvoiceId: { equals: event.data.object.id } },
+      })
+
+      expect(transaction).toMatchObject({
+        amount: 1000,
+        currency: 'NZD',
+        frequency: 'monthly',
+        fundraiser: { id: page.id },
+        paidUntil: new Date(event.data.object.lines.data[0].period.end * 1000).toISOString(),
+        status: 'succeeded',
+        stripePaymentIntentId: `pi_for_${event.data.object.id}`,
+        stripeSubscriptionId: subscription,
+        subscriptionStatus: 'active',
+      })
+      expect(transaction?.contact).toMatchObject({ email, stripeCustomerId: event.data.object.customer })
+
+      await deliver(event)
+      expect(
+        (
+          await payload.count({
+            collection: 'transactions',
+            overrideAccess: true,
+            where: { stripeSubscriptionId: { equals: subscription } },
+          })
+        ).totalDocs,
+      ).toBe(1)
+    } finally {
+      invoicePayments.mockRestore()
+    }
+  })
+
+  it("leaves a subscription's own PaymentIntent to its invoice", async () => {
+    const page = await fundraiser()
+    const event = succeeded({
+      contact_email: `sub-intent-${Date.now()}@example.com`,
+      mobilizehub_frequency: 'monthly',
+      mobilizehub_fundraiser: String(page.id),
+    })
+
+    expect((await deliver(event)).status).toBe(200)
+    expect(await transactionsFor(event.data.object.id)).toHaveLength(0)
+  })
+
   it('records partial and full refunds, and ignores repeated or late events', async () => {
     const page = await fundraiser()
     const payment = succeeded({

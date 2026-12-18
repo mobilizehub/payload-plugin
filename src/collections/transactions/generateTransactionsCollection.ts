@@ -19,6 +19,12 @@ const statusOptions = [
   { label: 'Refunded', value: 'refunded' },
 ]
 
+const subscriptionStatusOptions = [
+  { label: 'Active', value: 'active' },
+  { label: 'Lapsed', value: 'lapsed' },
+  { label: 'Cancelled', value: 'cancelled' },
+]
+
 const readOnly = { readOnly: true }
 
 /**
@@ -158,6 +164,27 @@ export const generateTransactionsCollection = (
       admin: { ...readOnly, condition: (data) => Boolean(data?.stripeSubscriptionId) },
       index: true,
       label: 'Stripe subscription',
+    },
+    {
+      name: 'subscriptionStatus',
+      type: 'select',
+      admin: { ...readOnly, condition: (data) => Boolean(data?.subscriptionStatus) },
+      label: 'Subscription status',
+      options: subscriptionStatusOptions,
+    },
+    {
+      name: 'paidUntil',
+      type: 'date',
+      admin: { ...readOnly, condition: (data) => Boolean(data?.paidUntil) },
+      label: 'Paid until',
+    },
+    {
+      name: 'initialTransaction',
+      type: 'relationship',
+      admin: { ...readOnly, condition: (data) => Boolean(data?.initialTransaction) },
+      index: true,
+      label: 'First payment',
+      relationTo: slugs.transactions,
     },
     {
       name: 'data',
