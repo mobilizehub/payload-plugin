@@ -205,6 +205,18 @@ describe('fundraisers', () => {
     expect(validate('defaultAmount', 30, page)).toBe(true)
   })
 
+  it('offers one-off giving by default, with a default among the frequencies', () => {
+    const frequencies = find(collection.fields, 'frequencies') as { defaultValue: string[] }
+
+    expect(frequencies.defaultValue).toEqual(['one-off'])
+    expect(validate('defaultFrequency', 'monthly', { frequencies: ['one-off', 'monthly'] })).toBe(
+      true,
+    )
+    expect(validate('defaultFrequency', 'yearly', { frequencies: ['one-off', 'monthly'] })).toMatch(
+      /one of the frequencies/,
+    )
+  })
+
   it('is added with payments, unless fundraisers are turned off', async () => {
     const slugsFor = async (options: Record<string, unknown>) =>
       (

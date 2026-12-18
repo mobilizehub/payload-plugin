@@ -5,11 +5,13 @@ import type { MobilizehubPluginConfig, PaymentsConfig } from '../../types/index.
 import { createActionCollection } from '../../actions/createActionCollection.js'
 import { getActionDefinitions } from '../../actions/definitions.js'
 import { hasValidPrecision } from '../../helpers/currency.js'
+import { frequencyOptions } from '../../payments/frequencies.js'
 
 type FundraiserData = Partial<{
   allowCustomAmount: boolean | null
   amounts: { amount?: null | number }[] | null
   currency: null | string
+  frequencies: null | string[]
   minimumAmount: null | number
 }>
 
@@ -122,6 +124,43 @@ export const createFundraiserFields = (payments: PaymentsConfig): Field[] => [
     type: 'checkbox',
     defaultValue: true,
     label: 'Allow a custom amount',
+  },
+  {
+    type: 'row',
+    fields: [
+      {
+        name: 'frequencies',
+        type: 'select',
+        defaultValue: ['one-off'],
+        hasMany: true,
+        options: frequencyOptions,
+        required: true,
+      },
+      {
+        name: 'defaultFrequency',
+        type: 'select',
+        defaultValue: 'one-off',
+        label: 'Default frequency',
+        options: frequencyOptions,
+        validate: (value: null | string | undefined, { data }: { data: FundraiserData }) =>
+          !value || !data?.frequencies || data.frequencies.includes(value)
+            ? true
+            : 'Must be one of the frequencies',
+      },
+    ],
+  },
+  {
+    // Created the first time someone gives monthly or yearly, so the Stripe
+    // Dashboard groups the page's regular gifts.
+    name: 'stripeProductId',
+    type: 'text',
+    access: { create: () => false, update: () => false },
+    admin: {
+      condition: (data) => Boolean(data?.stripeProductId),
+      position: 'sidebar',
+      readOnly: true,
+    },
+    label: 'Stripe product',
   },
 ]
 

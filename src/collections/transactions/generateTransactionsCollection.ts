@@ -4,6 +4,7 @@ import type { MobilizehubPluginConfig, PaymentsConfig } from '../../types/index.
 
 import { authenticated } from '../../access/authenticated.js'
 import { fundraisersEnabled } from '../../payments/config.js'
+import { frequencyOptions } from '../../payments/frequencies.js'
 import { createDonationFollowUpHook } from '../../payments/hooks.js'
 import { stripeMode } from '../../payments/stripe/client.js'
 import { getCollectionSlugs } from '../../utils/collection-slugs.js'
@@ -16,12 +17,6 @@ const sourceOptions = [
 const statusOptions = [
   { label: 'Succeeded', value: 'succeeded' },
   { label: 'Refunded', value: 'refunded' },
-]
-
-const frequencyOptions = [
-  { label: 'One-off', value: 'one-off' },
-  { label: 'Monthly', value: 'monthly' },
-  { label: 'Yearly', value: 'yearly' },
 ]
 
 const readOnly = { readOnly: true }

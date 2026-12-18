@@ -1366,6 +1366,9 @@ export interface Fundraiser {
   defaultAmount?: number | null;
   minimumAmount?: number | null;
   allowCustomAmount?: boolean | null;
+  frequencies: ('one-off' | 'monthly' | 'yearly')[];
+  defaultFrequency?: ('one-off' | 'monthly' | 'yearly') | null;
+  stripeProductId?: string | null;
   legend?: string | null;
   /**
    * Configure the fields to be included in the contact form.
@@ -2346,6 +2349,9 @@ export interface FundraisersSelect<T extends boolean = true> {
   defaultAmount?: T;
   minimumAmount?: T;
   allowCustomAmount?: T;
+  frequencies?: T;
+  defaultFrequency?: T;
+  stripeProductId?: T;
   legend?: T;
   contactFields?:
     | T
