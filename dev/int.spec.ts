@@ -1706,4 +1706,80 @@ describe('recording a donation', () => {
     expect(await transactionsFor(event.data.object.id)).toHaveLength(0)
   })
 
+  const refunded = (paymentIntent: string, amountRefunded: number) =>
+    stripeEvent('charge.refunded', {
+      id: `ch_test_${Date.now()}_${++sequence}`,
+      amount: 2500,
+      amount_refunded: amountRefunded,
+      object: 'charge',
+      payment_intent: paymentIntent,
+      refunded: amountRefunded >= 2500,
+    })
+
+  const retrievePaymentIntent = async (paymentIntent: Stripe.PaymentIntent) => {
+    // The webhook uses this same client, created once per key.
+    const stripe = await getStripe({ stripe: { secretKey: 'sk_test_unset' } })
+
+    return vi.spyOn(stripe.paymentIntents, 'retrieve').mockResolvedValue(paymentIntent as never)
+  }
+
+  it('records partial and full refunds, and ignores repeated or late events', async () => {
+    const page = await fundraiser()
+    const payment = succeeded({
+      contact_email: `refund-${Date.now()}@example.com`,
+      mobilizehub_fundraiser: String(page.id),
+    })
+    const id = payment.data.object.id
+    const partial = refunded(id, 1000)
+
+    await deliver(payment)
+
+    expect((await deliver(partial)).status).toBe(200)
+    expect((await transactionsFor(id))[0]).toMatchObject({
+      amountRefunded: 1000,
+      status: 'succeeded',
+    })
+
+    await deliver(refunded(id, 2500))
+    await deliver(partial)
+
+    const [transaction] = await transactionsFor(id)
+
+    expect(transaction).toMatchObject({ amountRefunded: 2500, status: 'refunded' })
+    expect(transaction?.activity?.map((entry) => entry.type)).toEqual([
+      'payment_intent.succeeded',
+      'charge.refunded',
+      'charge.refunded',
+    ])
+  })
+
+  it('records the payment first when its refund arrives before it', async () => {
+    const page = await fundraiser()
+    const payment = succeeded({
+      contact_email: `early-refund-${Date.now()}@example.com`,
+      mobilizehub_fundraiser: String(page.id),
+    })
+    const retrieve = await retrievePaymentIntent(payment.data.object)
+
+    try {
+      expect((await deliver(refunded(payment.data.object.id, 2500))).status).toBe(200)
+      expect(await transactionsFor(payment.data.object.id)).toMatchObject([
+        { amount: 2500, amountRefunded: 2500, status: 'refunded' },
+      ])
+    } finally {
+      retrieve.mockRestore()
+    }
+  })
+
+  it("ignores refunds of payments a fundraiser didn't start", async () => {
+    const payment = succeeded({})
+    const retrieve = await retrievePaymentIntent(payment.data.object)
+
+    try {
+      expect((await deliver(refunded(payment.data.object.id, 2500))).status).toBe(200)
+      expect(await transactionsFor(payment.data.object.id)).toHaveLength(0)
+    } finally {
+      retrieve.mockRestore()
+    }
+  })
 })
