@@ -29,7 +29,8 @@ export const createDonationFollowUpHook = (
     const { doc, operation, req } = args
     const fundraiserId = relationID(doc.fundraiser)
 
-    if (operation !== 'create' || !fundraiserId) {
+    // Renewals of a recurring donation don't thank or tag again.
+    if (operation !== 'create' || !fundraiserId || doc.initialTransaction) {
       return doc
     }
 

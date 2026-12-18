@@ -186,14 +186,21 @@ async function invoicePaymentIntent(
  * - The first invoice (`subscription_create`) is recorded like a one-off
  *   donation, and also holds the subscription's state: its ID, active, and
  *   the end of the period paid for.
+ * - Each later invoice is a renewal: its own transaction, linked to the
+ *   first, which it moves `paidUntil` forward on and makes active again.
  *
- * Invoices of subscriptions a fundraiser didn't start are ignored.
+ * Stripe doesn't promise to send events in order. A renewal that arrives
+ * before the first payment is recorded throws, so the webhook fails and
+ * Stripe sends it again later. Invoices of subscriptions a fundraiser didn't
+ * start are ignored.
  */
 export async function recordInvoicePayment(
   pluginConfig: PaymentsPluginConfig,
   req: PayloadRequest,
   invoice: Stripe.Invoice,
 ): Promise<RecordPaymentResult> {
+  const { payload } = req
+  const { transactions } = getCollectionSlugs(pluginConfig)
   const subscription = invoice.parent?.subscription_details
   const metadata = subscription?.metadata
   const subscriptionId = idOf(subscription?.subscription)
@@ -228,5 +235,46 @@ export async function recordInvoicePayment(
     }))
   }
 
-  return { reason: 'renewals are not recorded yet', recorded: false }
+  const {
+    docs: [first],
+  } = (await payload.find({
+    collection: transactions,
+    depth: 0,
+    limit: 1,
+    overrideAccess: true,
+    req,
+    where: { stripeSubscriptionId: { equals: subscriptionId } },
+  })) as { docs: Transaction[] }
+
+  if (!first) {
+    throw new Error(`Renewal ${invoice.id} arrived before its subscription's first payment`)
+  }
+
+  const result = await createOnce(pluginConfig, req, unique, async () => ({
+    ...(await payment()),
+    contact: relationID(first.contact),
+    data: first.data,
+    fundraiser: relationID(first.fundraiser),
+    initialTransaction: first.id,
+    source: 'stripe',
+    status: 'succeeded',
+  }))
+
+  if (result.recorded && !result.repeat) {
+    const later = !first.paidUntil || new Date(paidUntil) > new Date(first.paidUntil)
+
+    await payload.update({
+      id: first.id,
+      collection: transactions,
+      data: {
+        activity: [...(first.activity ?? []), activity],
+        ...(later ? { paidUntil } : {}),
+        subscriptionStatus: 'active',
+      },
+      overrideAccess: true,
+      req,
+    })
+  }
+
+  return result
 }

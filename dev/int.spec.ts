@@ -1898,6 +1898,103 @@ describe('recording a donation', () => {
     expect(await transactionsFor(event.data.object.id)).toHaveLength(0)
   })
 
+  it('records each renewal, linked to the first payment, without thanking again', async () => {
+    const page = await payload.create({
+      collection: 'fundraisers',
+      data: {
+        name: `Renew ${Date.now()}`,
+        slug: `renew-${Date.now()}`,
+        autoresponse: {
+          content: lexicalContent,
+          enabled: true,
+          fromAddress: 'dev@mobilizehub.com',
+          fromName: 'Dev',
+          subject: 'Thank you for giving monthly',
+        },
+        contactFields: [{ blockType: 'email', label: 'Email', required: true }],
+        currency: 'NZD',
+        status: 'published',
+      },
+      overrideAccess: true,
+    })
+    const email = `renewing-${Date.now()}@example.com`
+    const subscription = `sub_test_renew_${Date.now()}`
+    const metadata = {
+      contact_email: email,
+      mobilizehub_frequency: 'monthly',
+      mobilizehub_fundraiser: String(page.id),
+    }
+    const first = invoicePaid(subscription, metadata)
+    const renewal = invoicePaid(subscription, metadata, {
+      billing_reason: 'subscription_cycle',
+      lines: {
+        data: [{ period: { end: first.data.object.lines.data[0].period.end + 30 * day, start: 0 } }],
+      },
+    })
+    const invoicePayments = await mockInvoicePayments()
+    const before = sentEmails.length
+
+    try {
+      await deliver(first)
+      expect((await deliver(renewal)).status).toBe(200)
+      await deliver(renewal)
+
+      const find = async (invoice: string) =>
+        (
+          await payload.find({
+            collection: 'transactions',
+            depth: 0,
+            overrideAccess: true,
+            where: { stripeInvoiceId: { equals: invoice } },
+          })
+        ).docs
+
+      const [initial] = await find(first.data.object.id)
+      const renewals = await find(renewal.data.object.id)
+
+      expect(renewals).toHaveLength(1)
+      expect(renewals[0]).toMatchObject({
+        amount: 1000,
+        contact: initial?.contact,
+        frequency: 'monthly',
+        fundraiser: page.id,
+        initialTransaction: initial?.id,
+        stripePaymentIntentId: `pi_for_${renewal.data.object.id}`,
+      })
+      expect(renewals[0]?.stripeSubscriptionId).toBeFalsy()
+      expect(initial).toMatchObject({
+        paidUntil: new Date(renewal.data.object.lines.data[0].period.end * 1000).toISOString(),
+        subscriptionStatus: 'active',
+      })
+
+      await payload.jobs.run({ overrideAccess: true, queue: 'send-emails' })
+      expect(sentEmails.slice(before).filter((m) => m.to === email)).toHaveLength(1)
+    } finally {
+      invoicePayments.mockRestore()
+    }
+  })
+
+  it('fails a renewal that arrives before the first payment, so Stripe sends it again', async () => {
+    const page = await fundraiser()
+    const renewal = invoicePaid(
+      `sub_test_early_${Date.now()}`,
+      {
+        contact_email: `early-${Date.now()}@example.com`,
+        mobilizehub_frequency: 'monthly',
+        mobilizehub_fundraiser: String(page.id),
+      },
+      { billing_reason: 'subscription_cycle' },
+    )
+    const invoicePayments = await mockInvoicePayments()
+
+    try {
+      expect((await deliver(renewal)).status).toBe(500)
+      expect(await transactionsFor(`pi_for_${renewal.data.object.id}`)).toHaveLength(0)
+    } finally {
+      invoicePayments.mockRestore()
+    }
+  })
+
   it('records partial and full refunds, and ignores repeated or late events', async () => {
     const page = await fundraiser()
     const payment = succeeded({
