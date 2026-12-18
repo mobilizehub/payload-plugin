@@ -1,7 +1,10 @@
+import type Stripe from 'stripe'
+
 import { describe, expect, it } from 'vitest'
 
 import { donationAmountError } from './amount.js'
 import { contactFromMetadata, contactMetadata } from './metadata.js'
+import { subscriptionStatusFor } from './recordSubscription.js'
 
 describe('contact metadata', () => {
   it('keeps only the standard contact fields', () => {
@@ -51,5 +54,39 @@ describe('donationAmountError', () => {
     expect(donationAmountError({ ...fundraiser, allowCustomAmount: false }, 30, nzd)).toBe(
       'Amount must be one of the suggested amounts',
     )
+  })
+})
+
+describe('subscriptionStatusFor', () => {
+  const subscription = (fields: Record<string, unknown>) => fields as unknown as Stripe.Subscription
+
+  it('lapses when Stripe gives up on a payment, and revives when paid again', () => {
+    expect(
+      subscriptionStatusFor('customer.subscription.updated', subscription({ status: 'unpaid' })),
+    ).toBe('lapsed')
+    expect(
+      subscriptionStatusFor('customer.subscription.updated', subscription({ status: 'active' })),
+    ).toBe('active')
+    expect(
+      subscriptionStatusFor('customer.subscription.updated', subscription({ status: 'past_due' })),
+    ).toBeUndefined()
+  })
+
+  it('tells a lapse from a cancellation when the subscription ends', () => {
+    expect(
+      subscriptionStatusFor(
+        'customer.subscription.deleted',
+        subscription({ cancellation_details: { reason: 'payment_failed' }, status: 'canceled' }),
+      ),
+    ).toBe('lapsed')
+    expect(
+      subscriptionStatusFor(
+        'customer.subscription.deleted',
+        subscription({
+          cancellation_details: { reason: 'cancellation_requested' },
+          status: 'canceled',
+        }),
+      ),
+    ).toBe('cancelled')
   })
 })

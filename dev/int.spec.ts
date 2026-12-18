@@ -1995,6 +1995,108 @@ describe('recording a donation', () => {
     }
   })
 
+  it('follows a recurring donation as it lapses, revives and is cancelled', async () => {
+    const page = await fundraiser()
+    const subscription = `sub_test_status_${Date.now()}`
+    const first = invoicePaid(subscription, {
+      contact_email: `status-${Date.now()}@example.com`,
+      mobilizehub_frequency: 'monthly',
+      mobilizehub_fundraiser: String(page.id),
+    })
+    const invoicePayments = await mockInvoicePayments()
+    const now = Math.floor(Date.now() / 1000)
+    let created = now
+
+    const change = (
+      type: 'customer.subscription.deleted' | 'customer.subscription.updated',
+      fields: Record<string, unknown>,
+    ) => ({
+      ...stripeEvent(type, { id: subscription, object: 'subscription', ...fields }),
+      created: ++created,
+    })
+
+    const status = async () =>
+      (
+        await payload.find({
+          collection: 'transactions',
+          depth: 0,
+          overrideAccess: true,
+          where: { stripeSubscriptionId: { equals: subscription } },
+        })
+      ).docs[0]?.subscriptionStatus
+
+    try {
+      await deliver(first)
+
+      await deliver(change('customer.subscription.updated', { status: 'unpaid' }))
+      expect(await status()).toBe('lapsed')
+
+      await deliver(change('customer.subscription.updated', { status: 'active' }))
+      expect(await status()).toBe('active')
+
+      const cancelled = change('customer.subscription.deleted', {
+        cancellation_details: { reason: 'cancellation_requested' },
+        status: 'canceled',
+      })
+      expect((await deliver(cancelled)).status).toBe(200)
+      expect(await status()).toBe('cancelled')
+
+      // An older event arriving late doesn't undo it.
+      await deliver({
+        ...stripeEvent('customer.subscription.updated', {
+          id: subscription,
+          object: 'subscription',
+          status: 'active',
+        }),
+        created: now,
+      })
+      expect(await status()).toBe('cancelled')
+    } finally {
+      invoicePayments.mockRestore()
+    }
+  })
+
+  it('marks a recurring donation lapsed when Stripe ends it for failed payments', async () => {
+    const page = await fundraiser()
+    const subscription = `sub_test_failed_${Date.now()}`
+    const invoicePayments = await mockInvoicePayments()
+
+    try {
+      await deliver(
+        invoicePaid(subscription, {
+          contact_email: `failed-${Date.now()}@example.com`,
+          mobilizehub_frequency: 'yearly',
+          mobilizehub_fundraiser: String(page.id),
+        }),
+      )
+      await deliver(
+        stripeEvent('customer.subscription.deleted', {
+          id: subscription,
+          cancellation_details: { reason: 'payment_failed' },
+          object: 'subscription',
+          status: 'canceled',
+        }),
+      )
+
+      const {
+        docs: [transaction],
+      } = await payload.find({
+        collection: 'transactions',
+        depth: 0,
+        overrideAccess: true,
+        where: { stripeSubscriptionId: { equals: subscription } },
+      })
+
+      expect(transaction?.subscriptionStatus).toBe('lapsed')
+      expect(transaction?.activity?.map((entry) => entry.type)).toEqual([
+        'invoice.paid',
+        'customer.subscription.deleted',
+      ])
+    } finally {
+      invoicePayments.mockRestore()
+    }
+  })
+
   it('records partial and full refunds, and ignores repeated or late events', async () => {
     const page = await fundraiser()
     const payment = succeeded({

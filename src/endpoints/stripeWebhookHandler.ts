@@ -5,6 +5,7 @@ import type { PaymentsPluginConfig } from '../payments/config.js'
 
 import { recordDonationPayment, recordInvoicePayment } from '../payments/recordPayment.js'
 import { recordRefund } from '../payments/recordRefund.js'
+import { recordSubscriptionChange } from '../payments/recordSubscription.js'
 import { getStripe } from '../payments/stripe/client.js'
 import { ErrorCodes, errorResponse, successResponse } from '../utils/api-response.js'
 
@@ -72,6 +73,22 @@ export const stripeWebhookHandler =
         logger.info(
           { id: event.id, charge: event.data.object.id, ...result },
           result.recorded ? 'Refund recorded' : 'Refund not recorded',
+        )
+      } else if (
+        event.type === 'customer.subscription.updated' ||
+        event.type === 'customer.subscription.deleted'
+      ) {
+        const result = await recordSubscriptionChange(
+          pluginConfig,
+          req,
+          event.type,
+          event.data.object,
+          new Date(event.created * 1000),
+        )
+
+        logger.info(
+          { id: event.id, subscription: event.data.object.id, ...result },
+          result.recorded ? 'Recurring donation status recorded' : 'Subscription change not recorded',
         )
       } else {
         logger.info({ id: event.id, type: event.type }, 'Stripe event ignored')
