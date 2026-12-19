@@ -32,6 +32,9 @@ import { SendTestBroadcastDrawer as SendTestBroadcastDrawer_ddfb106744f74e4f8b6a
 import { CancelBroadcastButton as CancelBroadcastButton_ddfb106744f74e4f8b6aa32b3176cef6 } from '@mobilizehub/payload-plugin/client'
 import { EmailActivityField as EmailActivityField_ec282106275880eef4ed927ce0051fc7 } from '@mobilizehub/payload-plugin/rsc'
 import { EmailPreviewField as EmailPreviewField_ddfb106744f74e4f8b6aa32b3176cef6 } from '@mobilizehub/payload-plugin/client'
+import { TransactionAmountCell as TransactionAmountCell_ddfb106744f74e4f8b6aa32b3176cef6 } from '@mobilizehub/payload-plugin/client'
+import { TransactionAmountField as TransactionAmountField_ddfb106744f74e4f8b6aa32b3176cef6 } from '@mobilizehub/payload-plugin/client'
+import { ViewInStripeButton as ViewInStripeButton_ddfb106744f74e4f8b6aa32b3176cef6 } from '@mobilizehub/payload-plugin/client'
 import { LLMInstructionsDescription as LLMInstructionsDescription_3817bf644402e67bfe6577f60ef982de } from '@payloadcms/ui'
 import { FixedToolbarFeatureClient as FixedToolbarFeatureClient_e70f5e05f09f93e00b997edb1ef0c864 } from '@payloadcms/richtext-lexical/client'
 import { LLMInstructionsCell as LLMInstructionsCell_ab83ff7e88da8d3530831f296ec4756a } from '@payloadcms/ui/rsc'
@@ -78,6 +81,9 @@ export const importMap = {
   "@mobilizehub/payload-plugin/client#CancelBroadcastButton": CancelBroadcastButton_ddfb106744f74e4f8b6aa32b3176cef6,
   "@mobilizehub/payload-plugin/rsc#EmailActivityField": EmailActivityField_ec282106275880eef4ed927ce0051fc7,
   "@mobilizehub/payload-plugin/client#EmailPreviewField": EmailPreviewField_ddfb106744f74e4f8b6aa32b3176cef6,
+  "@mobilizehub/payload-plugin/client#TransactionAmountCell": TransactionAmountCell_ddfb106744f74e4f8b6aa32b3176cef6,
+  "@mobilizehub/payload-plugin/client#TransactionAmountField": TransactionAmountField_ddfb106744f74e4f8b6aa32b3176cef6,
+  "@mobilizehub/payload-plugin/client#ViewInStripeButton": ViewInStripeButton_ddfb106744f74e4f8b6aa32b3176cef6,
   "@payloadcms/ui#LLMInstructionsDescription": LLMInstructionsDescription_3817bf644402e67bfe6577f60ef982de,
   "@payloadcms/richtext-lexical/client#FixedToolbarFeatureClient": FixedToolbarFeatureClient_e70f5e05f09f93e00b997edb1ef0c864,
   "@payloadcms/ui/rsc#LLMInstructionsCell": LLMInstructionsCell_ab83ff7e88da8d3530831f296ec4756a,

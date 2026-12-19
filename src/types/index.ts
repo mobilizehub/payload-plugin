@@ -128,6 +128,53 @@ export type EmailWebhookHandlerOptions = {
   emailsSlug: CollectionSlug
 }
 
+/**
+ * A currency payments can be taken in.
+ */
+export type Currency = {
+  /**
+   * ISO 4217 code, e.g. 'NZD'.
+   */
+  code: string
+  /**
+   * Digits after the decimal point: 2 for NZD, 0 for JPY. Amounts sent to
+   * Stripe and stored on transactions are in the smallest unit, so $25.00 is
+   * 2500.
+   */
+  decimals: number
+}
+
+/**
+ * Payments through Stripe: donations and the transactions they create.
+ */
+export type PaymentsConfig = {
+  /**
+   * The currencies fundraisers can choose from.
+   */
+  currencies: Currency[]
+  /**
+   * @default the first currency
+   */
+  defaultCurrency?: string
+  /**
+   * Set to false to turn off fundraisers.
+   * @default true
+   */
+  fundraisers?: boolean
+  stripe: {
+    /**
+     * The account's secret key. `sk_test_` keys use test mode, `sk_live_`
+     * keys live mode. Restricted keys (`rk_`) work too.
+     */
+    secretKey: string
+    /**
+     * The webhook endpoint's signing secret (`whsec_…`). From the endpoint
+     * added in the Stripe Dashboard, or from `stripe listen` locally.
+     */
+    webhookSecret?: string
+  }
+}
+
 export type MobilizehubPluginConfig = {
   /**
    * Broadcasts task configuration
@@ -185,6 +232,10 @@ export type MobilizehubPluginConfig = {
    */
   formSubmissionsOverrides?: CollectionOverride
   /**
+   * Overrides for the fundraisers collection. Only used when payments are on.
+   */
+  fundraisersOverrides?: CollectionOverride
+  /**
    * Letters configuration
    */
   letterConfig?: {
@@ -211,6 +262,11 @@ export type MobilizehubPluginConfig = {
    */
   letterSubmissionsOverrides?: CollectionOverride
   /**
+   * Take donations through Stripe. Payments are off unless
+   * this is set. Needs the `stripe` package installed.
+   */
+  payments?: PaymentsConfig
+  /**
    * Set to false to turn off petitions: no petitions or petition signatures
    * collections, and no signature endpoint.
    * @default true
@@ -228,4 +284,8 @@ export type MobilizehubPluginConfig = {
    * Overrides for the tags collection
    */
   tagsOverrides?: CollectionOverride
+  /**
+   * Overrides for the transactions collection. Only used when payments are on.
+   */
+  transactionsOverrides?: CollectionOverride
 }

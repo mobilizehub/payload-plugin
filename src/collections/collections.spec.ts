@@ -17,7 +17,9 @@ import { generateBroadcastsCollection } from './broadcasts/generateBroadcastsCol
 import { generateContactsCollection } from './contacts/generateContactsCollection.js'
 import { generateEmailsCollection } from './emails/generateEmailsCollection.js'
 import { generateFormSubmissionsCollection } from './form-submissions/generateFormSubmissionsCollection.js'
+import { generateFundraisersCollection } from './fundraisers/generateFundraisersCollection.js'
 import { generateTagsCollection } from './tags/generateTagsCollection.js'
+import { generateTransactionsCollection } from './transactions/generateTransactionsCollection.js'
 
 process.env.PAYLOAD_SECRET = 'test-secret'
 
@@ -37,11 +39,17 @@ const renamed = {
   emailsOverrides: { slug: 'mh-emails' },
   formsOverrides: { slug: 'mh-forms' },
   formSubmissionsOverrides: { slug: 'mh-form-submissions' },
+  fundraisersOverrides: { slug: 'mh-fundraisers' },
   lettersOverrides: { slug: 'mh-letters' },
   letterSubmissionsOverrides: { slug: 'mh-letter-submissions' },
+  payments: {
+    currencies: [{ code: 'NZD', decimals: 2 }],
+    stripe: { secretKey: 'sk_test_123' },
+  },
   petitionSignaturesOverrides: { slug: 'mh-petition-signatures' },
   petitionsOverrides: { slug: 'mh-petitions' },
   tagsOverrides: { slug: 'mh-tags' },
+  transactionsOverrides: { slug: 'mh-transactions' },
 } as unknown as MobilizehubPluginConfig
 
 const defaultSlugs = Object.values(getCollectionSlugs({})).filter(
@@ -134,6 +142,159 @@ describe('collection config', () => {
 
     expect(joins({})).toEqual(['formSubmissions', 'petitionSignatures', 'letterSubmissions'])
     expect(joins({ letters: false, petitions: false })).toEqual(['formSubmissions'])
+  })
+})
+
+describe('fundraisers', () => {
+  const payments = {
+    currencies: [
+      { code: 'NZD', decimals: 2 },
+      { code: 'JPY', decimals: 0 },
+    ],
+    stripe: { secretKey: 'sk_test_123' },
+  }
+  const collection = generateFundraisersCollection({ email: () => email, payments })
+
+  const find = (fields: Field[], name: string): Field | undefined => {
+    for (const f of fields) {
+      if ('name' in f && f.name === name) {
+        return f
+      }
+      const nested =
+        'tabs' in f
+          ? find(f.tabs.flatMap((t) => t.fields), name)
+          : 'fields' in f
+            ? find(f.fields, name)
+            : undefined
+      if (nested) {
+        return nested
+      }
+    }
+  }
+
+  const validate = (name: string, value: unknown, data: Record<string, unknown>) => {
+    const field = find(collection.fields, name) as { validate?: (...args: unknown[]) => unknown }
+    return field.validate?.(value, { data })
+  }
+
+  const page = { allowCustomAmount: true, currency: 'NZD', minimumAmount: 5 }
+
+  it('defaults to the default currency and offers the configured ones', () => {
+    const currency = find(collection.fields, 'currency') as { defaultValue: string; options: string[] }
+
+    expect(currency.defaultValue).toBe('NZD')
+    expect(currency.options).toEqual(['NZD', 'JPY'])
+  })
+
+  it('rejects amounts below the minimum or more precise than the currency', () => {
+    expect(validate('amount', 10, page)).toBe(true)
+    expect(validate('amount', 2, page)).toMatch(/minimum/)
+    expect(validate('amount', 10.505, page)).toMatch(/decimal places/)
+    expect(validate('amount', 10.5, { ...page, currency: 'JPY' })).toMatch(/whole numbers/)
+    expect(validate('defaultAmount', 2, page)).toMatch(/minimum/)
+    expect(validate('minimumAmount', 0.001, page)).toMatch(/decimal places/)
+  })
+
+  it('needs suggested amounts, and a default among them, when custom amounts are off', () => {
+    const fixed = { ...page, allowCustomAmount: false, amounts: [{ amount: 10 }, { amount: 25 }] }
+
+    expect(validate('amounts', [], { ...fixed, amounts: [] })).toMatch(/at least one/)
+    expect(validate('amounts', fixed.amounts, fixed)).toBe(true)
+    expect(validate('defaultAmount', 25, fixed)).toBe(true)
+    expect(validate('defaultAmount', 30, fixed)).toMatch(/suggested amounts/)
+    expect(validate('defaultAmount', 30, page)).toBe(true)
+  })
+
+  it('offers one-off giving by default, with a default among the frequencies', () => {
+    const frequencies = find(collection.fields, 'frequencies') as { defaultValue: string[] }
+
+    expect(frequencies.defaultValue).toEqual(['one-off'])
+    expect(validate('defaultFrequency', 'monthly', { frequencies: ['one-off', 'monthly'] })).toBe(
+      true,
+    )
+    expect(validate('defaultFrequency', 'yearly', { frequencies: ['one-off', 'monthly'] })).toMatch(
+      /one of the frequencies/,
+    )
+  })
+
+  it('is added with payments, unless fundraisers are turned off', async () => {
+    const slugsFor = async (options: Record<string, unknown>) =>
+      (
+        await buildConfig({
+          collections: [{ slug: 'users', auth: true, fields: [] }],
+          db: sqliteAdapter({ client: { url: 'file::memory:' } }),
+          editor: lexicalEditor(),
+          plugins: [mobilizehubPlugin({ email: () => email, ...options })],
+          secret: 'test-secret',
+        })
+      ).collections.map((c) => c.slug)
+
+    expect(await slugsFor({})).not.toContain('fundraisers')
+    expect(await slugsFor({ payments })).toContain('fundraisers')
+    expect(await slugsFor({ payments: { ...payments, fundraisers: false } })).not.toContain(
+      'fundraisers',
+    )
+  })
+})
+
+describe('transactions', () => {
+  const payments = {
+    currencies: [{ code: 'NZD', decimals: 2 }],
+    stripe: { secretKey: 'sk_live_123' },
+  }
+  const collection = generateTransactionsCollection({ email: () => email, payments })
+  const flatten = (fields: Field[]): Field[] =>
+    fields.flatMap((f) => ('fields' in f && !('name' in f) ? flatten(f.fields) : [f]))
+  const field = (name: string) =>
+    flatten(collection.fields).find((f) => 'name' in f && f.name === name)
+  const user = { req: { user: { id: 1 } } } as never
+
+  it('lets staff read transactions but never write them', () => {
+    expect(collection.access?.read?.(user)).toBe(true)
+    expect(collection.access?.read?.({ req: { user: null } } as never)).toBe(false)
+    expect(collection.access?.create?.(user)).toBe(false)
+    expect(collection.access?.update?.(user)).toBe(false)
+    expect(collection.access?.delete?.(user)).toBe(false)
+  })
+
+  it('keeps one transaction per PaymentIntent and per invoice', () => {
+    for (const name of ['stripePaymentIntentId', 'stripeInvoiceId']) {
+      const f = field(name)
+      expect(f && 'unique' in f && f.unique).toBe(true)
+    }
+  })
+
+  it("adds a View in Stripe button for the PaymentIntent, in the key's mode", () => {
+    expect(collection.admin?.components?.edit?.beforeDocumentControls).toEqual([
+      {
+        clientProps: { mode: 'live' },
+        path: '@mobilizehub/payload-plugin/client#ViewInStripeButton',
+      },
+    ])
+  })
+
+  it('is only added, with the Transactions tab on contacts, when payments are on', async () => {
+    const build = (options: MobilizehubPluginConfig) =>
+      buildConfig({
+        collections: [{ slug: 'users', auth: true, fields: [] }],
+        db: sqliteAdapter({ client: { url: 'file::memory:' } }),
+        editor: lexicalEditor(),
+        plugins: [mobilizehubPlugin(options)],
+        secret: 'test-secret',
+      })
+    const tabsOf = (config: Awaited<ReturnType<typeof build>>) =>
+      config.collections
+        .find((c) => c.slug === 'contacts')
+        ?.fields.find((f): f is TabsField => f.type === 'tabs')
+        ?.tabs.map((t) => t.label)
+
+    const off = await build({ email: () => email })
+    const on = await build({ email: () => email, payments })
+
+    expect(off.collections.map((c) => c.slug)).not.toContain('transactions')
+    expect(tabsOf(off)).not.toContain('Transactions')
+    expect(on.collections.map((c) => c.slug)).toContain('transactions')
+    expect(tabsOf(on)).toContain('Transactions')
   })
 })
 

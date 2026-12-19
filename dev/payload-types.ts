@@ -162,6 +162,8 @@ export type LexicalNodes_A61051A9 =
       | 'petitions'
       | 'letterSubmissions'
       | 'letters'
+      | 'transactions'
+      | 'fundraisers'
       | 'payload-kv'
       | 'users'
       | 'payload-jobs'
@@ -206,6 +208,8 @@ export interface Config {
     petitions: Petition;
     letterSubmissions: LetterSubmission;
     letters: Letter;
+    transactions: Transaction;
+    fundraisers: Fundraiser;
     'payload-kv': PayloadKv;
     users: User;
     'payload-jobs': PayloadJob;
@@ -219,6 +223,7 @@ export interface Config {
       formSubmissions: 'formSubmissions';
       petitionSignatures: 'petitionSignatures';
       letterSubmissions: 'letterSubmissions';
+      transactions: 'transactions';
     };
     broadcasts: {
       emails: 'emails';
@@ -231,6 +236,9 @@ export interface Config {
     };
     letters: {
       letterSubmissions: 'letterSubmissions';
+    };
+    fundraisers: {
+      donations: 'transactions';
     };
   };
   collectionsSelect: {
@@ -247,6 +255,8 @@ export interface Config {
     petitions: PetitionsSelect<false> | PetitionsSelect<true>;
     letterSubmissions: LetterSubmissionsSelect<false> | LetterSubmissionsSelect<true>;
     letters: LettersSelect<false> | LettersSelect<true>;
+    transactions: TransactionsSelect<false> | TransactionsSelect<true>;
+    fundraisers: FundraisersSelect<false> | FundraisersSelect<true>;
     'payload-kv': PayloadKvSelect<false> | PayloadKvSelect<true>;
     users: UsersSelect<false> | UsersSelect<true>;
     'payload-jobs': PayloadJobsSelect<false> | PayloadJobsSelect<true>;
@@ -737,6 +747,12 @@ export interface Contact {
    */
   letterSubmissions?: {
     docs?: (number | LetterSubmission)[];
+    hasNextPage?: boolean;
+    totalDocs?: number;
+  };
+  stripeCustomerId?: string | null;
+  transactions?: {
+    docs?: (number | Transaction)[];
     hasNextPage?: boolean;
     totalDocs?: number;
   };
@@ -1293,6 +1309,129 @@ export interface Broadcast {
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "transactions".
+ */
+export interface Transaction {
+  id: number;
+  amount: number;
+  currency: string;
+  frequency: 'one-off' | 'monthly' | 'yearly';
+  status: 'succeeded' | 'refunded';
+  source: 'stripe' | 'manual';
+  contact?: (number | null) | Contact;
+  fundraiser?: (number | null) | Fundraiser;
+  amountRefunded?: number | null;
+  stripePaymentIntentId?: string | null;
+  stripeInvoiceId?: string | null;
+  stripeSubscriptionId?: string | null;
+  subscriptionStatus?: ('active' | 'lapsed' | 'cancelled') | null;
+  paidUntil?: string | null;
+  initialTransaction?: (number | null) | Transaction;
+  data?:
+    | {
+        [k: string]: unknown;
+      }
+    | unknown[]
+    | string
+    | number
+    | boolean
+    | null;
+  activity?:
+    | {
+        type: string;
+        timestamp: string;
+        id?: string | null;
+      }[]
+    | null;
+  updatedAt: string;
+  createdAt: string;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "fundraisers".
+ */
+export interface Fundraiser {
+  id: number;
+  name: string;
+  status?: ('draft' | 'published') | null;
+  slug: string;
+  publishedAt?: string | null;
+  headline?: string | null;
+  content?: LexicalRichText<LexicalNodes_A61051A9> | null;
+  currency: 'NZD';
+  currencyDecimals?: number | null;
+  amounts?:
+    | {
+        amount: number;
+        id?: string | null;
+      }[]
+    | null;
+  defaultAmount?: number | null;
+  minimumAmount?: number | null;
+  allowCustomAmount?: boolean | null;
+  frequencies: ('one-off' | 'monthly' | 'yearly')[];
+  defaultFrequency?: ('one-off' | 'monthly' | 'yearly') | null;
+  stripeProductId?: string | null;
+  legend?: string | null;
+  /**
+   * Configure the fields to be included in the contact form.
+   */
+  contactFields?:
+    | (
+        | Email
+        | EmailOptIn
+        | FirstName
+        | LastName
+        | MobileNumber
+        | MobileOptIn
+        | Address
+        | City
+        | State
+        | Zip
+        | Country
+      )[]
+    | null;
+  submitButtonLabel?: string | null;
+  /**
+   * Choose whether to display an on-page message or redirect to a different page after they donate.
+   */
+  confirmationType?: ('message' | 'redirect') | null;
+  confirmationMessage?: LexicalRichText<LexicalNodes_A61051A9> | null;
+  /**
+   * A path on this site, such as /thank-you, or a full URL.
+   */
+  url?: string | null;
+  tags?: (number | Tag)[] | null;
+  autoresponse: {
+    enabled?: boolean | null;
+    fromName: string;
+    /**
+     * The from address is set in the email configuration.
+     */
+    fromAddress: string;
+    replyTo?: string | null;
+    subject?: string | null;
+    previewText?: string | null;
+    content?: LexicalRichText<LexicalNodes_A61051A9> | null;
+  };
+  donations?: {
+    docs?: (number | Transaction)[];
+    hasNextPage?: boolean;
+    totalDocs?: number;
+  };
+  createdBy?: {
+    relationTo: 'users';
+    value: number | User;
+  } | null;
+  updatedBy?: {
+    relationTo: 'users';
+    value: number | User;
+  } | null;
+  updatedAt: string;
+  createdAt: string;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "emailUnsubscribeTokens".
  */
 export interface EmailUnsubscribeToken {
@@ -1488,6 +1627,14 @@ export interface PayloadLockedDocument {
         value: number | Letter;
       } | null)
     | ({
+        relationTo: 'transactions';
+        value: number | Transaction;
+      } | null)
+    | ({
+        relationTo: 'fundraisers';
+        value: number | Fundraiser;
+      } | null)
+    | ({
         relationTo: 'users';
         value: number | User;
       } | null);
@@ -1658,6 +1805,8 @@ export interface ContactsSelect<T extends boolean = true> {
   formSubmissions?: T;
   petitionSignatures?: T;
   letterSubmissions?: T;
+  stripeCustomerId?: T;
+  transactions?: T;
   createdBy?: T;
   updatedBy?: T;
   updatedAt?: T;
@@ -2156,6 +2305,176 @@ export interface LettersSelect<T extends boolean = true> {
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "transactions_select".
+ */
+export interface TransactionsSelect<T extends boolean = true> {
+  amount?: T;
+  currency?: T;
+  frequency?: T;
+  status?: T;
+  source?: T;
+  contact?: T;
+  fundraiser?: T;
+  amountRefunded?: T;
+  stripePaymentIntentId?: T;
+  stripeInvoiceId?: T;
+  stripeSubscriptionId?: T;
+  subscriptionStatus?: T;
+  paidUntil?: T;
+  initialTransaction?: T;
+  data?: T;
+  activity?:
+    | T
+    | {
+        type?: T;
+        timestamp?: T;
+        id?: T;
+      };
+  updatedAt?: T;
+  createdAt?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "fundraisers_select".
+ */
+export interface FundraisersSelect<T extends boolean = true> {
+  name?: T;
+  status?: T;
+  slug?: T;
+  publishedAt?: T;
+  headline?: T;
+  content?: T;
+  currency?: T;
+  currencyDecimals?: T;
+  amounts?:
+    | T
+    | {
+        amount?: T;
+        id?: T;
+      };
+  defaultAmount?: T;
+  minimumAmount?: T;
+  allowCustomAmount?: T;
+  frequencies?: T;
+  defaultFrequency?: T;
+  stripeProductId?: T;
+  legend?: T;
+  contactFields?:
+    | T
+    | {
+        email?:
+          | T
+          | {
+              label?: T;
+              required?: T;
+              id?: T;
+              blockName?: T;
+            };
+        emailOptIn?:
+          | T
+          | {
+              label?: T;
+              required?: T;
+              id?: T;
+              blockName?: T;
+            };
+        firstName?:
+          | T
+          | {
+              label?: T;
+              required?: T;
+              id?: T;
+              blockName?: T;
+            };
+        lastName?:
+          | T
+          | {
+              label?: T;
+              required?: T;
+              id?: T;
+              blockName?: T;
+            };
+        mobileNumber?:
+          | T
+          | {
+              label?: T;
+              required?: T;
+              id?: T;
+              blockName?: T;
+            };
+        mobileOptIn?:
+          | T
+          | {
+              label?: T;
+              required?: T;
+              id?: T;
+              blockName?: T;
+            };
+        address?:
+          | T
+          | {
+              label?: T;
+              required?: T;
+              id?: T;
+              blockName?: T;
+            };
+        city?:
+          | T
+          | {
+              label?: T;
+              required?: T;
+              id?: T;
+              blockName?: T;
+            };
+        state?:
+          | T
+          | {
+              label?: T;
+              required?: T;
+              id?: T;
+              blockName?: T;
+            };
+        zip?:
+          | T
+          | {
+              label?: T;
+              required?: T;
+              id?: T;
+              blockName?: T;
+            };
+        country?:
+          | T
+          | {
+              label?: T;
+              required?: T;
+              id?: T;
+              blockName?: T;
+            };
+      };
+  submitButtonLabel?: T;
+  confirmationType?: T;
+  confirmationMessage?: T;
+  url?: T;
+  tags?: T;
+  autoresponse?:
+    | T
+    | {
+        enabled?: T;
+        fromName?: T;
+        fromAddress?: T;
+        replyTo?: T;
+        subject?: T;
+        previewText?: T;
+        content?: T;
+      };
+  donations?: T;
+  createdBy?: T;
+  updatedBy?: T;
+  updatedAt?: T;
+  createdAt?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "payload-kv_select".
  */
 export interface PayloadKvSelect<T extends boolean = true> {
@@ -2345,6 +2664,8 @@ export interface CollectionQueryWidget {
       | 'forms'
       | 'petitions'
       | 'letters'
+      | 'transactions'
+      | 'fundraisers'
       | 'users';
     where?:
       | {
@@ -2378,6 +2699,8 @@ export interface ActivityWidget {
           | 'forms'
           | 'petitions'
           | 'letters'
+          | 'transactions'
+          | 'fundraisers'
           | 'users'
         )[]
       | null;
@@ -2439,7 +2762,7 @@ export interface TaskSendEmail {
  */
 export interface TaskSendAutoresponse {
   input: {
-    action: 'forms' | 'petitions' | 'letters';
+    action: 'forms' | 'petitions' | 'letters' | 'fundraisers';
     submissionId:
       | {
           [k: string]: unknown;

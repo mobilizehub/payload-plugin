@@ -8,11 +8,13 @@ import { generateContactsCollection } from './collections/contacts/generateConta
 import { generateEmailsCollection } from './collections/emails/generateEmailsCollection.js'
 import { generateFormSubmissionsCollection } from './collections/form-submissions/generateFormSubmissionsCollection.js'
 import { generateFormsCollection } from './collections/forms/generateFormsCollection.js'
+import { generateFundraisersCollection } from './collections/fundraisers/generateFundraisersCollection.js'
 import { generateLetterSubmissionsCollection } from './collections/letter-submissions/generateLetterSubmissionsCollection.js'
 import { generateLettersCollection } from './collections/letters/generateLettersCollection.js'
 import { generatePetitionSignaturesCollection } from './collections/petition-signatures/generatePetitionSignaturesCollection.js'
 import { generatePetitionsCollection } from './collections/petitions/generatePetitionsCollection.js'
 import { generateTagsCollection } from './collections/tags/generateTagsCollection.js'
+import { generateTransactionsCollection } from './collections/transactions/generateTransactionsCollection.js'
 import { generateUnsubscribeTokensCollection } from './collections/unsubscribe-tokens/generateUnsubscribeTokens.js'
 import {
   broadcastAudienceHandler,
@@ -21,11 +23,14 @@ import {
 } from './endpoints/broadcastAdminHandlers.js'
 import { emailWebhookHandler } from './endpoints/emailWebhookHandler.js'
 import { formSubmissionHandler } from './endpoints/formSubmissionHandler.js'
+import { fundraiserDonationHandler } from './endpoints/fundraiserDonationHandler.js'
 import { letterSubmissionHandler } from './endpoints/letterSubmissionHandler.js'
 import { petitionSignatureHandler } from './endpoints/petitionSignatureHandler.js'
 import { sendBroadcastHandler } from './endpoints/sendBroadcastHandler.js'
 import { sendTestEmailHandler } from './endpoints/sendTestBroadcastHandler.js'
+import { stripeWebhookHandler } from './endpoints/stripeWebhookHandler.js'
 import { unsubscribeHandler } from './endpoints/unsubscribeHandler.js'
+import { fundraisersEnabled } from './payments/config.js'
 import { createSendBroadcastsTask } from './tasks/sendBroadcastsTask.js'
 import { createSendEmailTask } from './tasks/sendEmailTask.js'
 
@@ -60,6 +65,12 @@ export const mobilizehubPlugin =
             generateLetterSubmissionsCollection(pluginOptions),
             generateLettersCollection(pluginOptions),
           ]
+        : []),
+      ...(pluginOptions.payments
+        ? [generateTransactionsCollection({ ...pluginOptions, payments: pluginOptions.payments })]
+        : []),
+      ...(pluginOptions.payments && fundraisersEnabled(pluginOptions)
+        ? [generateFundraisersCollection({ ...pluginOptions, payments: pluginOptions.payments })]
         : []),
     )
 
@@ -119,6 +130,22 @@ export const mobilizehubPlugin =
         handler: petitionSignatureHandler(pluginOptions),
         method: 'post',
         path: '/petitions.createSignature',
+      })
+    }
+
+    if (pluginOptions.payments) {
+      endpoints.push({
+        handler: stripeWebhookHandler({ ...pluginOptions, payments: pluginOptions.payments }),
+        method: 'post',
+        path: '/webhooks/stripe',
+      })
+    }
+
+    if (pluginOptions.payments && fundraisersEnabled(pluginOptions)) {
+      endpoints.push({
+        handler: fundraiserDonationHandler({ ...pluginOptions, payments: pluginOptions.payments }),
+        method: 'post',
+        path: '/fundraisers.createDonation',
       })
     }
 

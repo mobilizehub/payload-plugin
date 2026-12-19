@@ -14,6 +14,7 @@ A comprehensive email advocacy and contact management plugin for [Payload CMS](h
 - Forms and form submissions for collecting and managing user responses
 - Petitions with signature goals
 - Letter campaigns that email a contact's letter to a named target, with an editable body
+- Fundraisers that take one-off, monthly and yearly donations through Stripe, with a transactions ledger
 - Background task processing for scalable email delivery
 - Webhook integration for delivery status tracking (delivered, bounced, opened, clicked)
 - Secure unsubscribe tokens with HMAC-SHA256 signing
@@ -83,6 +84,108 @@ After a contact submits a form, signs a petition or sends a letter, they see eit
 confirmation message or a redirect. A redirect is a URL: a path on your site, such as `/thank-you`,
 or a full `http://` or `https://` URL. The endpoint returns it unchanged as
 `confirmation.redirect`.
+
+## Payments
+
+Fundraisers take donations through Stripe. They're one-off, monthly or yearly, and paid on your
+page with Stripe's Payment Element. Payments are off until you set `payments`. Install the Stripe
+packages first:
+
+```bash
+pnpm add stripe @stripe/stripe-js @stripe/react-stripe-js
+```
+
+```ts
+mobilizehubPlugin({
+  payments: {
+    currencies: [{ code: 'NZD', decimals: 2 }],
+    stripe: {
+      secretKey: process.env.STRIPE_SECRET_KEY!,
+      webhookSecret: process.env.STRIPE_WEBHOOK_SECRET,
+    },
+  },
+})
+```
+
+`defaultCurrency` picks the currency new fundraisers start with (the first by default), and
+`fundraisers: false` leaves out fundraisers while keeping the transactions ledger. A plain Stripe
+account works: the plugin creates the customers, products and subscriptions it needs.
+
+### The webhook
+
+Nothing is saved in Payload until Stripe confirms a payment, so the webhook is required. Add an
+endpoint in the Stripe Dashboard (**Developers → Webhooks**) pointing to
+`https://your-site.com/api/webhooks/stripe`, with these events:
+
+- `payment_intent.succeeded`: one-off donations
+- `invoice.paid`: the first payment and renewals of monthly and yearly donations
+- `charge.refunded`: refunds made in the Stripe Dashboard
+- `customer.subscription.updated` and `customer.subscription.deleted`: recurring donations that
+  lapse or are cancelled
+
+Set `webhookSecret` to the endpoint's signing secret. Locally, forward events with the Stripe CLI
+and use the secret it prints:
+
+```bash
+stripe listen \
+  --events payment_intent.succeeded,charge.refunded,invoice.paid,customer.subscription.updated,customer.subscription.deleted \
+  --forward-to localhost:3000/api/webhooks/stripe
+```
+
+When a payment is recorded, the plugin creates or updates the contact, writes a transaction, and
+applies the fundraiser's tags and autoresponse. Refunds and cancellations are made in the Stripe
+Dashboard; donors can't cancel a recurring donation themselves.
+
+### The donation form
+
+The plugin draws no markup. `FundraiserProvider` wraps Stripe Elements, and `useFundraiser` gives you
+the amount, frequency, status and a `donate` function. Render the `PaymentElement` and your own
+fields inside it:
+
+```tsx
+'use client'
+
+import { PaymentElement } from '@stripe/react-stripe-js'
+import { loadStripe } from '@stripe/stripe-js'
+import { FundraiserProvider, useFundraiser } from '@mobilizehub/payload-plugin/stripe'
+import { useState } from 'react'
+
+const stripePromise = loadStripe(process.env.NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY!)
+
+export function Donate({ fundraiser }) {
+  return (
+    <FundraiserProvider fundraiser={fundraiser} stripe={stripePromise}>
+      <DonateForm />
+    </FundraiserProvider>
+  )
+}
+
+function DonateForm() {
+  const { donate, error, status } = useFundraiser()
+  const [email, setEmail] = useState('')
+
+  if (status === 'succeeded') return <p>Thank you!</p>
+
+  return (
+    <form
+      onSubmit={(event) => {
+        event.preventDefault()
+        void donate({ email })
+      }}
+    >
+      {/* amount and frequency buttons with setAmount and setFrequency */}
+      <input onChange={(event) => setEmail(event.target.value)} type="email" value={email} />
+      <PaymentElement />
+      {error && <p role="alert">{error}</p>}
+      <button disabled={status === 'submitting'}>Give</button>
+    </form>
+  )
+}
+```
+
+`donate` calls `POST /api/fundraisers.createDonation` and confirms the payment on the page. Pass the
+published fundraiser document as `fundraiser`. `dev/app/(app)/_components/DonateForm.tsx` is a full
+example.
 
 ## Overriding the emails collection
 

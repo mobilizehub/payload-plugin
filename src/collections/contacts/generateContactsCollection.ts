@@ -37,7 +37,8 @@ const countryOptions = Object.entries(iso.getNames('en', { select: 'official' })
  * ```
  */
 export const generateContactsCollection = (
-  contactsConfig: CollectionSlugOverrides & Pick<MobilizehubPluginConfig, 'letters' | 'petitions'>,
+  contactsConfig: CollectionSlugOverrides &
+    Pick<MobilizehubPluginConfig, 'letters' | 'payments' | 'petitions'>,
 ): CollectionConfig => {
   const slugs = getCollectionSlugs(contactsConfig)
 
@@ -160,6 +161,33 @@ export const generateContactsCollection = (
           ],
           label: 'Submissions',
         },
+        ...(contactsConfig.payments
+          ? [
+              {
+                fields: [
+                  {
+                    name: 'stripeCustomerId',
+                    type: 'text',
+                    // Only the plugin sets it, from Stripe.
+                    access: { create: () => false, update: () => false },
+                    admin: { readOnly: true },
+                    index: true,
+                    label: 'Stripe customer',
+                  } satisfies Field,
+                  {
+                    name: 'transactions',
+                    type: 'join',
+                    admin: {
+                      defaultColumns: ['id', 'amount', 'status', 'source', 'createdAt'],
+                    },
+                    collection: slugs.transactions,
+                    on: 'contact',
+                  } satisfies Field,
+                ],
+                label: 'Transactions',
+              },
+            ]
+          : []),
       ],
     },
   ]

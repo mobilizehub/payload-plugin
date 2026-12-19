@@ -30,6 +30,11 @@
       "types": "./src/react/index.ts",
       "default": "./src/react/index.ts"
     },
+    "./stripe": {
+      "import": "./src/stripe/index.ts",
+      "types": "./src/stripe/index.ts",
+      "default": "./src/stripe/index.ts"
+    },
     "./adapters": {
       "import": "./src/adapters/index.ts",
       "types": "./src/adapters/index.ts",
@@ -89,6 +94,8 @@
     "@payloadcms/transformer-sharp": "4.0.0-beta.15",
     "@payloadcms/ui": "4.0.0-beta.15",
     "@playwright/test": "1.56.1",
+    "@stripe/react-stripe-js": "^8.0.1",
+    "@stripe/stripe-js": "^10.5.1",
     "@swc-node/register": "1.10.9",
     "@swc/cli": "0.6.0",
     "@types/node": "^24.0.0",
@@ -109,6 +116,7 @@
     "react-dom": "19.3.1",
     "rimraf": "3.0.2",
     "sort-package-json": "^2.10.0",
+    "stripe": "^23.3.0",
     "typescript": "6.0.3",
     "vite-tsconfig-paths": "^5.1.4",
     "vitest": "^3.1.2"
@@ -116,9 +124,23 @@
   "peerDependencies": {
     "@payloadcms/richtext-lexical": "^4.0.0-beta.15",
     "@payloadcms/ui": "^4.0.0-beta.15",
+    "@stripe/react-stripe-js": "^8.0.0",
+    "@stripe/stripe-js": "^10.3.0",
     "payload": "^4.0.0-beta.15",
     "react": "^19.3.1",
-    "react-dom": "^19.3.1"
+    "react-dom": "^19.3.1",
+    "stripe": "^23.0.0"
+  },
+  "peerDependenciesMeta": {
+    "@stripe/react-stripe-js": {
+      "optional": true
+    },
+    "@stripe/stripe-js": {
+      "optional": true
+    },
+    "stripe": {
+      "optional": true
+    }
   },
   "publishConfig": {
     "exports": {
@@ -141,6 +163,11 @@
         "import": "./dist/react/index.js",
         "types": "./dist/react/index.d.ts",
         "default": "./dist/react/index.js"
+      },
+      "./stripe": {
+        "import": "./dist/stripe/index.js",
+        "types": "./dist/stripe/index.d.ts",
+        "default": "./dist/stripe/index.js"
       },
       "./adapters": {
         "import": "./dist/adapters/index.js",
