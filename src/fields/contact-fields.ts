@@ -69,14 +69,6 @@ export const createContactFieldsConfig = (): Field => {
         required: true,
       },
     ],
-    filterOptions: ({ siblingData }) => {
-      const allFieldNames = CONTACT_FIELD_DEFINITIONS.map((def) => def.name)
-      const existingBlocks =
-        (siblingData as { contactFields?: { blockType: string }[] })?.contactFields ?? []
-      const usedFieldNames = new Set(existingBlocks.map((block) => block.blockType))
-
-      return allFieldNames.filter((name) => !usedFieldNames.has(name))
-    },
     label: 'Fields',
     labels: {
       plural: 'Fields',
