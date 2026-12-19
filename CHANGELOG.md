@@ -1,5 +1,11 @@
 # @mobilizehub/payload-plugin
 
+## 0.18.1
+
+### Patch Changes
+
+- d4a0b75: Fix the admin marking every contact field on a form as invalid (e.g. "4 errors" with four fields). The Add drawer now lists every field type; adding one that's already on the form is rejected on save.
+
 ## 0.18.0
 
 ### Minor Changes
