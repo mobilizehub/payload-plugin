@@ -145,12 +145,11 @@ export type Currency = {
 }
 
 /**
- * Payments through Stripe: donations, memberships and the transactions they
- * create.
+ * Payments through Stripe: donations and the transactions they create.
  */
 export type PaymentsConfig = {
   /**
-   * The currencies fundraisers and membership types can choose from.
+   * The currencies fundraisers can choose from.
    */
   currencies: Currency[]
   /**
@@ -162,12 +161,6 @@ export type PaymentsConfig = {
    * @default true
    */
   fundraisers?: boolean
-  /**
-   * Set to false to turn off membership types, membership pages and the
-   * membership status on contacts.
-   * @default true
-   */
-  memberships?: boolean
   stripe: {
     /**
      * The account's secret key. `sk_test_` keys use test mode, `sk_live_`
@@ -269,7 +262,7 @@ export type MobilizehubPluginConfig = {
    */
   letterSubmissionsOverrides?: CollectionOverride
   /**
-   * Take donations and memberships through Stripe. Payments are off unless
+   * Take donations through Stripe. Payments are off unless
    * this is set. Needs the `stripe` package installed.
    */
   payments?: PaymentsConfig
