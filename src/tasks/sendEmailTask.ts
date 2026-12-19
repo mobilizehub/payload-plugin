@@ -7,6 +7,7 @@ import { EmailSendError } from '../adapters/resend-adapter.js'
 import { getCollectionSlugs } from '../utils/collection-slugs.js'
 import { formatFromAddress } from '../utils/email.js'
 import { parseLexicalContent } from '../utils/lexical.js'
+import { tenantData, tenantOf, trustServerRequest } from '../utils/tenant.js'
 import { generateUnsubscribeToken } from '../utils/unsubscribe-token.js'
 
 /**
@@ -74,6 +75,8 @@ export const createSendEmailTask = (pluginConfig: MobilizehubPluginConfig): Task
     handler: async ({ input, req }) => {
       const { payload } = req
       const logger = payload.logger
+
+      trustServerRequest(pluginConfig, req)
 
       // IDs are numbers or strings (UUIDs), depending on the database's ID type.
       const { broadcastId, contactId } = input as {
@@ -164,6 +167,7 @@ export const createSendEmailTask = (pluginConfig: MobilizehubPluginConfig): Task
               subject: broadcast.subject,
               to: contact.email,
               unsubscribeTokenId: tokenId,
+              ...tenantData(pluginConfig, tenantOf(pluginConfig, broadcast)),
             },
             overrideAccess: true,
             req,

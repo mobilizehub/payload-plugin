@@ -16,5 +16,6 @@ export const formSubmissionHandler = (pluginConfig: MobilizehubPluginConfig): Pa
     action: getActionDefinitions(pluginConfig).forms,
     defaultConfirmationMessage: 'Thank you for your submission.',
     idKey: 'formId',
+    pluginConfig,
     responseIdKey: 'submissionId',
   })

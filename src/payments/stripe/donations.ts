@@ -2,7 +2,12 @@ import type { PaymentsConfig } from '../../types/index.js'
 import type { CustomerDetails } from './customers.js'
 
 import { stripeInterval } from '../frequencies.js'
-import { contactMetadata, FREQUENCY_METADATA_KEY, FUNDRAISER_METADATA_KEY } from '../metadata.js'
+import {
+  contactMetadata,
+  FREQUENCY_METADATA_KEY,
+  FUNDRAISER_METADATA_KEY,
+  tenantMetadata,
+} from '../metadata.js'
 import { getStripe } from './client.js'
 import { withContactCustomer } from './customers.js'
 
@@ -16,6 +21,10 @@ export type DonationPaymentArgs = {
    */
   currency: string
   fundraiser: { id: number | string; name: string }
+  /**
+   * The fundraiser's tenant, in a multi-tenant install.
+   */
+  tenantId?: number | string
 } & CustomerDetails
 
 /**
@@ -30,7 +39,7 @@ export type DonationPaymentArgs = {
  */
 export async function createDonationPayment(
   payments: PaymentsConfig,
-  { amount, currency, customerId, data, fundraiser }: DonationPaymentArgs,
+  { amount, currency, customerId, data, fundraiser, tenantId }: DonationPaymentArgs,
 ): Promise<string> {
   const stripe = await getStripe(payments)
 
@@ -41,7 +50,11 @@ export async function createDonationPayment(
       currency: currency.toLowerCase(),
       customer,
       description: fundraiser.name,
-      metadata: { [FUNDRAISER_METADATA_KEY]: String(fundraiser.id), ...contactMetadata(data) },
+      metadata: {
+        [FUNDRAISER_METADATA_KEY]: String(fundraiser.id),
+        ...tenantMetadata(tenantId),
+        ...contactMetadata(data),
+      },
     }),
   )
 
@@ -74,6 +87,7 @@ export async function createDonationSubscription(
     frequency,
     fundraiser,
     productId,
+    tenantId,
   }: { frequency: 'monthly' | 'yearly'; productId: string } & DonationPaymentArgs,
 ): Promise<string> {
   const stripe = await getStripe(payments)
@@ -96,6 +110,7 @@ export async function createDonationSubscription(
       metadata: {
         [FREQUENCY_METADATA_KEY]: frequency,
         [FUNDRAISER_METADATA_KEY]: String(fundraiser.id),
+        ...tenantMetadata(tenantId),
         ...contactMetadata(data),
       },
       payment_behavior: 'default_incomplete',

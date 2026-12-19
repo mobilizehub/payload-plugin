@@ -2,6 +2,8 @@ import type { PayloadHandler, PayloadRequest } from 'payload'
 
 import z from 'zod'
 
+import type { MobilizehubPluginConfig } from '../types/index.js'
+
 import { ErrorCodes, errorResponse, successResponse } from '../utils/api-response.js'
 import { startSending } from '../utils/broadcasts.js'
 import {
@@ -9,6 +11,7 @@ import {
   type CollectionSlugs,
   getCollectionSlugs,
 } from '../utils/collection-slugs.js'
+import { tenantField } from '../utils/tenant.js'
 
 const SendBroadcastBodySchema = z.object({
   broadcastId: z.union([z.number(), z.string().min(1)]),
@@ -19,6 +22,7 @@ const SendBroadcastBodySchema = z.object({
 })
 
 type Broadcast = {
+  [key: string]: unknown
   id: number | string
   status?: string
   tags?: unknown
@@ -27,10 +31,14 @@ type Broadcast = {
 
 /**
  * Fetches a broadcast by ID, or null if it doesn't exist.
+ *
+ * In a multi-tenant install the logged-in user's access applies, so nobody can
+ * act on another tenant's broadcast by guessing its ID.
  */
 export async function findBroadcast(
   req: PayloadRequest,
   slugs: CollectionSlugs,
+  config: Pick<MobilizehubPluginConfig, 'tenants'>,
   broadcastId: number | string,
 ): Promise<Broadcast | null> {
   const broadcast = await req.payload.findByID({
@@ -38,7 +46,7 @@ export async function findBroadcast(
     collection: slugs.broadcasts,
     depth: 0,
     disableErrors: true,
-    overrideAccess: true,
+    overrideAccess: !tenantField(config),
     req,
   })
 
@@ -52,7 +60,9 @@ export async function findBroadcast(
  * future. Sending moves it to 'sending'; the send-broadcasts job then queues
  * its emails, and starts scheduled broadcasts once they're due.
  */
-export const sendBroadcastHandler = (pluginConfig: CollectionSlugOverrides): PayloadHandler => {
+export const sendBroadcastHandler = (
+  pluginConfig: CollectionSlugOverrides & Pick<MobilizehubPluginConfig, 'tenants'>,
+): PayloadHandler => {
   const slugs = getCollectionSlugs(pluginConfig)
 
   return async (req) => {
@@ -76,7 +86,7 @@ export const sendBroadcastHandler = (pluginConfig: CollectionSlugOverrides): Pay
       }
 
       const { broadcastId, scheduledAt } = parsed.data
-      const broadcast = await findBroadcast(req, slugs, broadcastId)
+      const broadcast = await findBroadcast(req, slugs, pluginConfig, broadcastId)
 
       if (!broadcast) {
         return errorResponse(ErrorCodes.BROADCAST_NOT_FOUND, 'Broadcast not found', 404)
@@ -104,7 +114,7 @@ export const sendBroadcastHandler = (pluginConfig: CollectionSlugOverrides): Pay
         return successResponse({ message: 'Broadcast scheduled', scheduledAt }, 200)
       }
 
-      const contactsCount = await startSending(req, slugs, broadcast)
+      const contactsCount = await startSending(req, slugs, pluginConfig, broadcast)
 
       logger.info(`Broadcast ${broadcast.id} queued for sending to ${contactsCount} contacts`)
 

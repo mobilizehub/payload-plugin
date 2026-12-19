@@ -11,6 +11,7 @@ import {
 } from '../utils/collection-slugs.js'
 import { formatFromAddress } from '../utils/email.js'
 import { parseLexicalContent } from '../utils/lexical.js'
+import { tenantField } from '../utils/tenant.js'
 
 type Broadcast = {
   content?: SerializedEditorState
@@ -113,15 +114,18 @@ async function sendTestEmail(
   slugs: CollectionSlugs,
   broadcastId: number | string,
   testEmail: string,
-  emailConfig: MobilizehubPluginConfig['email'],
+  config: Pick<MobilizehubPluginConfig, 'email' | 'tenants'>,
 ): Promise<Response> {
   const { payload } = req
   const logger = payload.logger
 
+  // In a multi-tenant install the logged-in user's access applies, so nobody
+  // can send another tenant's broadcast by guessing its ID.
   const broadcast = (await payload.findByID({
     id: broadcastId,
     collection: slugs.broadcasts,
-    overrideAccess: true,
+    disableErrors: true,
+    overrideAccess: !tenantField(config),
     req,
   })) as Broadcast | null
 
@@ -136,7 +140,7 @@ async function sendTestEmail(
     return errorResponse(validation.code, validation.error, 400)
   }
 
-  const { render, sendEmail } = emailConfig(req)
+  const { render, sendEmail } = config.email(req)
 
   const parsedContent = parseLexicalContent(broadcast.content!, payload.config)
 
@@ -176,7 +180,7 @@ async function sendTestEmail(
  * required fields before rendering and sending.
  */
 export const sendTestEmailHandler = (
-  config: CollectionSlugOverrides & Pick<MobilizehubPluginConfig, 'email'>,
+  config: CollectionSlugOverrides & Pick<MobilizehubPluginConfig, 'email' | 'tenants'>,
 ): PayloadHandler => {
   return async (req) => {
     const { payload } = req
@@ -203,7 +207,7 @@ export const sendTestEmailHandler = (
         getCollectionSlugs(config),
         validation.broadcastId,
         validation.testEmail,
-        config.email,
+        config,
       )
     } catch (error) {
       logger.error(error as Error, 'Error sending test email')

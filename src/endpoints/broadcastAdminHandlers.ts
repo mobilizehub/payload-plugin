@@ -45,7 +45,9 @@ async function readBody<T extends z.ZodType>(
  * Cancels a broadcast. A scheduled broadcast goes back to draft; a sending
  * broadcast stops queuing and skips emails that haven't gone out yet.
  */
-export const cancelBroadcastHandler = (pluginConfig: CollectionSlugOverrides): PayloadHandler => {
+export const cancelBroadcastHandler = (
+  pluginConfig: CollectionSlugOverrides & Pick<MobilizehubPluginConfig, 'tenants'>,
+): PayloadHandler => {
   const slugs = getCollectionSlugs(pluginConfig)
 
   return async (req) => {
@@ -55,7 +57,7 @@ export const cancelBroadcastHandler = (pluginConfig: CollectionSlugOverrides): P
         return body.response
       }
 
-      const broadcast = await findBroadcast(req, slugs, body.data.broadcastId)
+      const broadcast = await findBroadcast(req, slugs, pluginConfig, body.data.broadcastId)
 
       if (!broadcast) {
         return errorResponse(ErrorCodes.BROADCAST_NOT_FOUND, 'Broadcast not found', 404)
@@ -96,7 +98,9 @@ export const cancelBroadcastHandler = (pluginConfig: CollectionSlugOverrides): P
 /**
  * Returns how many contacts a broadcast would go to now.
  */
-export const broadcastAudienceHandler = (pluginConfig: CollectionSlugOverrides): PayloadHandler => {
+export const broadcastAudienceHandler = (
+  pluginConfig: CollectionSlugOverrides & Pick<MobilizehubPluginConfig, 'tenants'>,
+): PayloadHandler => {
   const slugs = getCollectionSlugs(pluginConfig)
 
   return async (req) => {
@@ -106,13 +110,13 @@ export const broadcastAudienceHandler = (pluginConfig: CollectionSlugOverrides):
         return body.response
       }
 
-      const broadcast = await findBroadcast(req, slugs, body.data.broadcastId)
+      const broadcast = await findBroadcast(req, slugs, pluginConfig, body.data.broadcastId)
 
       if (!broadcast) {
         return errorResponse(ErrorCodes.BROADCAST_NOT_FOUND, 'Broadcast not found', 404)
       }
 
-      const count = await countAudience(req, slugs, broadcast)
+      const count = await countAudience(req, slugs, pluginConfig, broadcast)
 
       return successResponse({ count }, 200)
     } catch (err) {

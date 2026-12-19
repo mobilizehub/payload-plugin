@@ -4,7 +4,7 @@ import z from 'zod'
 
 import type { ActionDocument } from '../actions/createSubmissionHandler.js'
 import type { FundraiserAmounts } from '../payments/amount.js'
-import type { PaymentsConfig } from '../types/index.js'
+import type { MobilizehubPluginConfig, PaymentsConfig } from '../types/index.js'
 import type { CollectionSlugOverrides } from '../utils/collection-slugs.js'
 
 import { buildConfirmation, validateSubmissionData } from '../actions/createSubmissionHandler.js'
@@ -15,6 +15,7 @@ import { createDonationPayment, createDonationSubscription } from '../payments/s
 import { fundraiserProduct } from '../payments/stripe/products.js'
 import { ErrorCodes, errorResponse, successResponse } from '../utils/api-response.js'
 import { getCollectionSlugs } from '../utils/collection-slugs.js'
+import { tenantOf, trustServerRequest, withTenant } from '../utils/tenant.js'
 
 type Fundraiser = {
   currency?: null | string
@@ -63,13 +64,16 @@ const findPublishedFundraiser = async (
  * Nothing is saved until Stripe confirms the payment.
  */
 export const fundraiserDonationHandler = (
-  pluginConfig: { payments: PaymentsConfig } & CollectionSlugOverrides,
+  pluginConfig: { payments: PaymentsConfig } & CollectionSlugOverrides &
+    Pick<MobilizehubPluginConfig, 'tenants'>,
 ): PayloadHandler => {
   const { payments } = pluginConfig
   const { contacts, fundraisers } = getCollectionSlugs(pluginConfig)
 
   return async (req) => {
     const { logger } = req.payload
+
+    trustServerRequest(pluginConfig, req)
 
     if (!req.json) {
       return errorResponse(ErrorCodes.BAD_REQUEST, 'No JSON body provided', 400)
@@ -121,6 +125,9 @@ export const fundraiserDonationHandler = (
       return errorResponse(ErrorCodes.VALIDATION_ERROR, [...new Set(errors)].join(', '), 400)
     }
 
+    // The donation, and the contact it creates, belong to the fundraiser's tenant.
+    const tenantId = tenantOf(pluginConfig, fundraiser)
+
     try {
       // Read, never written here: nothing is saved until the payment succeeds.
       const {
@@ -132,7 +139,7 @@ export const fundraiserDonationHandler = (
         overrideAccess: true,
         req,
         select: { stripeCustomerId: true },
-        where: { email: { equals: data.email } },
+        where: withTenant(pluginConfig, { email: { equals: data.email } }, tenantId),
       })
 
       const name = fundraiser.name || `Fundraiser ${fundraiser.id}`
@@ -142,6 +149,7 @@ export const fundraiserDonationHandler = (
         customerId: contact?.stripeCustomerId as string | undefined,
         data,
         fundraiser: { id: fundraiser.id, name },
+        tenantId,
       }
 
       let clientSecret: string

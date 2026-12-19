@@ -5,6 +5,7 @@ import type { ActionDefinition } from '../definitions.js'
 
 import { getCollectionSlugs } from '../../utils/collection-slugs.js'
 import { addContactTags, tagIDs, upsertContact } from '../../utils/contacts.js'
+import { tenantOf } from '../../utils/tenant.js'
 import { relationID } from '../definitions.js'
 
 /**
@@ -50,7 +51,13 @@ export const createProcessSubmissionHook = (
     let step = 'creating or updating the contact'
 
     try {
-      const contact = await upsertContact(req, contactsSlug, { ...submissionData, email })
+      // The endpoint stamps the submission with its action's tenant.
+      const contact = await upsertContact(
+        req,
+        contactsSlug,
+        { ...submissionData, email },
+        { id: tenantOf(pluginConfig, data), config: pluginConfig },
+      )
       const contactId = contact.id
 
       logger.info(

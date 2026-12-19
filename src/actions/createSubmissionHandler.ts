@@ -2,10 +2,12 @@ import type { PayloadHandler, PayloadRequest } from 'payload'
 
 import z from 'zod'
 
+import type { MobilizehubPluginConfig } from '../types/index.js'
 import type { ActionDefinition } from './definitions.js'
 
 import { ErrorCodes, errorResponse, successResponse } from '../utils/api-response.js'
 import { isValidEmail } from '../utils/email.js'
+import { tenantData, tenantOf, trustServerRequest } from '../utils/tenant.js'
 
 /**
  * The fields of an action document the endpoint reads.
@@ -50,6 +52,7 @@ export type CreateSubmissionHandlerOptions = {
    * The request body key holding the action's ID, e.g. 'formId'.
    */
   idKey: string
+  pluginConfig: MobilizehubPluginConfig
   /**
    * The response key holding the new submission's ID, e.g. 'submissionId'.
    */
@@ -112,6 +115,7 @@ export const createSubmissionHandler = ({
   defaultConfirmationMessage,
   extraBodySchema,
   idKey,
+  pluginConfig,
   responseIdKey,
 }: CreateSubmissionHandlerOptions): PayloadHandler => {
   const bodySchema = z.object({
@@ -140,6 +144,8 @@ export const createSubmissionHandler = ({
 
   return async (req) => {
     const { payload } = req
+
+    trustServerRequest(pluginConfig, req)
 
     if (!req.json) {
       return errorResponse(ErrorCodes.BAD_REQUEST, 'No JSON body provided', 400)
@@ -176,6 +182,8 @@ export const createSubmissionHandler = ({
           ...buildSubmissionData?.({ actionDoc, body }),
           [action.relationField]: actionDoc.id,
           data: body.data,
+          // The submission, and the contact it creates, belong to the action's tenant.
+          ...tenantData(pluginConfig, tenantOf(pluginConfig, actionDoc)),
         },
         overrideAccess: true,
         req,

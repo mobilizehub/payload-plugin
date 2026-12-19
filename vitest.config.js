@@ -10,11 +10,6 @@ const dirname = path.dirname(filename)
 export default defineConfig(() => {
   loadEnv(path.resolve(dirname, './dev'))
 
-  // Integration tests push their schema and keep the rows they create, so they
-  // run against their own file rather than the database a running dev server has
-  // open, whatever dev/.env sets DATABASE_URI to.
-  process.env.DATABASE_URI = 'file:./payload-test.db'
-
   return {
     // Next compiles the plugin's server components with the automatic JSX runtime,
     // so they don't import React; match that when tests render them.
@@ -33,6 +28,28 @@ export default defineConfig(() => {
       // test() outside its runner throws at collection time.
       exclude: [...configDefaults.exclude, '**/e2e.spec.{ts,js}'],
       hookTimeout: 30_000,
+      // Integration tests push their schema and keep the rows they create, so
+      // each app runs against its own file rather than the database a running
+      // dev server has open, whatever dev/.env sets DATABASE_URI to.
+      projects: [
+        {
+          extends: true,
+          test: {
+            env: { DATABASE_URI: 'file:./payload-test.db' },
+            exclude: [...configDefaults.exclude, '**/e2e.spec.{ts,js}', 'dev-tenants/**'],
+            name: 'dev',
+          },
+        },
+        {
+          extends: true,
+          test: {
+            env: { DATABASE_URI: 'file:./payload-tenants-test.db' },
+            include: ['dev-tenants/**/*.spec.ts'],
+            exclude: [...configDefaults.exclude, '**/e2e.spec.{ts,js}'],
+            name: 'dev-tenants',
+          },
+        },
+      ],
       testTimeout: 30_000,
     },
   }

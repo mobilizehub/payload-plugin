@@ -57,6 +57,7 @@ export const letterSubmissionHandler = (pluginConfig: MobilizehubPluginConfig): 
     defaultConfirmationMessage: 'Thank you for sending this letter.',
     extraBodySchema: { body: z.string().optional() },
     idKey: 'letterId',
+    pluginConfig,
     responseIdKey: 'submissionId',
   })
 }

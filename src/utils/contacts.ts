@@ -1,7 +1,11 @@
 import type { CollectionSlug, PayloadRequest } from 'payload'
 
+import type { MobilizehubPluginConfig } from '../types/index.js'
+import type { TenantId } from './tenant.js'
+
 import { relationID } from '../actions/definitions.js'
 import { CONTACT_FIELD_DEFINITIONS } from '../fields/contact-fields.js'
+import { tenantData, withTenant } from './tenant.js'
 
 type ContactFieldName = (typeof CONTACT_FIELD_DEFINITIONS)[number]['name']
 
@@ -27,12 +31,16 @@ export function extractContactData(
  * details, without overwriting anything with an empty value, or creates the
  * contact. Every action and payment links its contact this way.
  *
+ * In a multi-tenant install, contacts belong to one tenant: the same email in
+ * two tenants is two contacts, and only the given tenant's is matched.
+ *
  * @returns the contact's ID, and whether it was created
  */
 export async function upsertContact(
   req: PayloadRequest,
   contactsSlug: CollectionSlug,
   submitted: { email: string } & Record<string, unknown>,
+  tenant: { config: Pick<MobilizehubPluginConfig, 'tenants'>; id: TenantId | undefined },
 ): Promise<{ created: boolean; id: number | string }> {
   const { payload } = req
   const contactData = extractContactData(submitted)
@@ -45,7 +53,7 @@ export async function upsertContact(
     limit: 1,
     overrideAccess: true,
     req,
-    where: { email: { equals: submitted.email } },
+    where: withTenant(tenant.config, { email: { equals: submitted.email } }, tenant.id),
   })
 
   if (existing) {
@@ -68,7 +76,7 @@ export async function upsertContact(
 
   const created = await payload.create({
     collection: contactsSlug,
-    data: contactData,
+    data: { ...contactData, ...tenantData(tenant.config, tenant.id) },
     overrideAccess: true,
     req,
   })

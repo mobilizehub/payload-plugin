@@ -1,8 +1,16 @@
 import React from 'react'
 
-import type { Form } from '../../../payload-types.js'
-
-export type ContactField = NonNullable<Form['contactFields']>[number]
+/**
+ * One of an action's contact fields. Typed by shape rather than from the
+ * generated types, so the multi-tenant dev app (which has its own generated
+ * types) can share these components.
+ */
+export type ContactField = {
+  blockType: string
+  id?: null | string
+  label?: null | string
+  required?: boolean | null
+}
 
 const checkboxFields = new Set(['emailOptIn', 'mobileOptIn'])
 

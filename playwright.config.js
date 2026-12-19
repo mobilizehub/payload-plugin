@@ -12,7 +12,6 @@ import { defineConfig, devices } from '@playwright/test'
  * See https://playwright.dev/docs/test-configuration.
  */
 export default defineConfig({
-  testDir: './dev',
   testMatch: '**/e2e.spec.{ts,js}',
   /* Run tests in files in parallel */
   fullyParallel: true,
@@ -25,22 +24,33 @@ export default defineConfig({
   /* Reporter to use. See https://playwright.dev/docs/test-reporters */
   reporter: 'html',
   /* Shared settings for all the projects below. See https://playwright.dev/docs/api/class-testoptions. */
+  /* The standard app in dev/, and the multi-tenant app in dev-tenants/. */
   projects: [
     {
-      name: 'chromium',
-      use: { ...devices['Desktop Chrome'] },
+      name: 'dev',
+      testDir: './dev',
+      use: { ...devices['Desktop Chrome'], baseURL: 'http://localhost:3000' },
+    },
+    {
+      name: 'dev-tenants',
+      testDir: './dev-tenants',
+      use: { ...devices['Desktop Chrome'], baseURL: 'http://localhost:3001' },
     },
   ],
   use: {
-    /* Base URL to use in actions like `await page.goto('/')`. */
-    baseURL: 'http://localhost:3000',
-
     /* Collect trace when retrying the failed test. See https://playwright.dev/docs/trace-viewer */
     trace: 'on-first-retry',
   },
-  webServer: {
-    command: 'pnpm dev',
-    reuseExistingServer: true,
-    url: 'http://localhost:3000/admin',
-  },
+  webServer: [
+    {
+      command: 'pnpm dev',
+      reuseExistingServer: true,
+      url: 'http://localhost:3000/admin',
+    },
+    {
+      command: 'pnpm dev:tenants',
+      reuseExistingServer: true,
+      url: 'http://localhost:3001/admin',
+    },
+  ],
 })
