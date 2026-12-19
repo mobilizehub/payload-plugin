@@ -41,6 +41,7 @@ yarn-error.log*
 .env
 
 /dev/media
+/dev-tenants/media
 
 # Playwright
 /test-results/
@@ -51,3 +52,5 @@ yarn-error.log*
 # DB
 payload.db
 payload-test.db
+payload-tenants.db
+payload-tenants-test.db

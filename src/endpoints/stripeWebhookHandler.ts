@@ -8,6 +8,7 @@ import { recordRefund } from '../payments/recordRefund.js'
 import { recordSubscriptionChange } from '../payments/recordSubscription.js'
 import { getStripe } from '../payments/stripe/client.js'
 import { ErrorCodes, errorResponse, successResponse } from '../utils/api-response.js'
+import { trustServerRequest } from '../utils/tenant.js'
 
 /**
  * Receives Stripe's webhooks at `POST /api/webhooks/stripe`.
@@ -22,6 +23,8 @@ export const stripeWebhookHandler =
     const { payments } = pluginConfig
     const { logger } = req.payload
     const { webhookSecret } = payments.stripe
+
+    trustServerRequest(pluginConfig, req)
 
     // A configuration problem, not a bad event: fail so Stripe keeps retrying
     // until the secret is set.

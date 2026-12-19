@@ -4,6 +4,7 @@ import type { MobilizehubPluginConfig } from '../../../types/index.js'
 
 import { getCollectionSlugs } from '../../../utils/collection-slugs.js'
 import { formatFromAddress } from '../../../utils/email.js'
+import { tenantData, tenantOf } from '../../../utils/tenant.js'
 import { textToHtml } from '../../../utils/text-to-html.js'
 
 /**
@@ -166,6 +167,7 @@ export const createDeliverLetterHook = (
           status: 'queued',
           subject,
           to: targetEmail,
+          ...tenantData(pluginConfig, tenantOf(pluginConfig, doc)),
         },
         overrideAccess: true,
         req,

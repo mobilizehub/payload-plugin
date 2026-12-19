@@ -57,11 +57,12 @@ function safeParseBroadcast(broadcast: unknown) {
  * (id > lastProcessedContactId) keeps ordering consistent at scale.
  */
 function buildContactsWhereClause(
+  pluginConfig: MobilizehubPluginConfig,
   broadcast: ParsedBroadcast,
   rawBroadcast: Record<string, unknown>,
   contactIDType: 'number' | 'text',
 ): Where {
-  const audience = buildAudienceWhere({ tags: rawBroadcast.tags, to: broadcast.to })
+  const audience = buildAudienceWhere(pluginConfig, { ...rawBroadcast, to: broadcast.to })
 
   // The cursor is stored as text; numeric IDs must be compared as numbers.
   const cursor = broadcast.meta.lastProcessedContactId
@@ -116,7 +117,7 @@ export const createSendBroadcastsTask = (pluginConfig: MobilizehubPluginConfig):
       })
 
       for (const scheduled of due) {
-        const contactsCount = await startSending(req, collections, scheduled)
+        const contactsCount = await startSending(req, collections, pluginConfig, scheduled)
         logger.info(`Scheduled broadcast ${scheduled.id} started sending to ${contactsCount} contacts`)
       }
 
@@ -153,7 +154,7 @@ export const createSendBroadcastsTask = (pluginConfig: MobilizehubPluginConfig):
       const broadcast = parsed.data
       const contactIDType =
         payload.collections[collections.contacts]?.customIDType ?? payload.db.defaultIDType
-      const whereClause = buildContactsWhereClause(broadcast, rawBroadcast, contactIDType)
+      const whereClause = buildContactsWhereClause(pluginConfig, broadcast, rawBroadcast, contactIDType)
 
       const { docs: contacts } = await payload.find({
         collection: collections.contacts,

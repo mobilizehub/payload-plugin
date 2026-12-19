@@ -285,6 +285,28 @@ export type MobilizehubPluginConfig = {
    */
   tagsOverrides?: CollectionOverride
   /**
+   * Run several organisations (tenants) from one install and database.
+   * @default false
+   *
+   * The plugin scopes everything it does on the server to a tenant: contacts,
+   * submissions, donations, broadcasts and the emails they send. Slugs and tag
+   * names become unique within each tenant rather than across the database.
+   *
+   * The tenant relationship field, admin tenant selector and access control
+   * come from a tenancy plugin, normally `@payloadcms/plugin-multi-tenant`,
+   * registered after this plugin with `mobilizehubTenantCollections()` in its
+   * `collections` option.
+   */
+  tenants?:
+    | {
+        /**
+         * The tenant relationship field on each collection.
+         * @default 'tenant'
+         */
+        field?: string
+      }
+    | boolean
+  /**
    * Overrides for the transactions collection. Only used when payments are on.
    */
   transactionsOverrides?: CollectionOverride

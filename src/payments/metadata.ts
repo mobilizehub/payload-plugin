@@ -12,6 +12,40 @@ export const FUNDRAISER_METADATA_KEY = 'mobilizehub_fundraiser'
  */
 export const FREQUENCY_METADATA_KEY = 'mobilizehub_frequency'
 
+/**
+ * The metadata key holding the fundraiser's tenant in a multi-tenant install,
+ * so a donation can still be recorded against its tenant if the fundraiser is
+ * deleted before Stripe confirms it. JSON, so numeric and text IDs both come
+ * back as they went in.
+ */
+export const TENANT_METADATA_KEY = 'mobilizehub_tenant'
+
+/**
+ * The tenant as Stripe metadata, or nothing outside a multi-tenant install.
+ */
+export const tenantMetadata = (tenantId: number | string | undefined): Record<string, string> =>
+  tenantId === undefined ? {} : { [TENANT_METADATA_KEY]: JSON.stringify(tenantId) }
+
+/**
+ * Reads the tenant back from metadata written by `tenantMetadata`.
+ */
+export function tenantFromMetadata(
+  metadata: null | Record<string, string> | undefined,
+): number | string | undefined {
+  const value = metadata?.[TENANT_METADATA_KEY]
+
+  if (!value) {
+    return undefined
+  }
+
+  try {
+    const parsed: unknown = JSON.parse(value)
+    return typeof parsed === 'number' || typeof parsed === 'string' ? parsed : undefined
+  } catch {
+    return undefined
+  }
+}
+
 const CONTACT_PREFIX = 'contact_'
 
 /**

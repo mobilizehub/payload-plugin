@@ -1,0 +1,37 @@
+{
+  "extends": "../tsconfig.json",
+  "exclude": [],
+  "include": [
+    "**/*.js",
+    "**/*.jsx",
+    "**/*.mjs",
+    "**/*.cjs",
+    "**/*.ts",
+    "**/*.tsx",
+    "../src/**/*.ts",
+    "../src/**/*.tsx",
+    "../dev/consts.ts",
+    "../dev/helpers/**/*.ts",
+    "../dev/app/(app)/_components/ActionForm.tsx",
+    "../dev/app/(app)/_components/ContactFields.tsx",
+    "../dev/app/(app)/_components/DonateForm.tsx",
+    "../dev/app/(app)/_components/Link.ts",
+    "next.config.mjs",
+    ".next/types/**/*.ts"
+  ],
+  "compilerOptions": {
+    "paths": {
+      "@payload-config": ["./payload.config.ts"],
+      "payload-plugin": ["../src/index.ts"],
+      "payload-plugin/adapters": ["../src/adapters/index.ts"],
+      "payload-plugin/client": ["../src/exports/client.ts"],
+      "payload-plugin/collections": ["../src/exports/collections.ts"],
+      "payload-plugin/helpers": ["../src/helpers/index.ts"],
+      "payload-plugin/react": ["../src/react/index.ts"],
+      "payload-plugin/rsc": ["../src/exports/rsc.ts"],
+      "payload-plugin/stripe": ["../src/stripe/index.ts"]
+    },
+    "noEmit": true,
+    "emitDeclarationOnly": false
+  }
+}

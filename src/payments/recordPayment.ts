@@ -6,11 +6,13 @@ import type { PaymentsPluginConfig } from './config.js'
 import { relationID } from '../actions/definitions.js'
 import { getCollectionSlugs } from '../utils/collection-slugs.js'
 import { upsertContact } from '../utils/contacts.js'
+import { tenantData, tenantOf } from '../utils/tenant.js'
 import { isFrequency } from './frequencies.js'
 import {
   contactFromMetadata,
   FREQUENCY_METADATA_KEY,
   FUNDRAISER_METADATA_KEY,
+  tenantFromMetadata,
 } from './metadata.js'
 import { getStripe } from './stripe/client.js'
 
@@ -25,7 +27,7 @@ type Transaction = {
   fundraiser?: unknown
   id: number | string
   paidUntil?: null | string
-}
+} & Record<string, unknown>
 
 const idOf = (value: { id: string } | null | string | undefined): string | undefined =>
   typeof value === 'string' ? value : (value?.id ?? undefined)
@@ -99,8 +101,30 @@ async function donationDetails(
   const data = contactFromMetadata(metadata)
   let contactId: number | string | undefined
 
+  // The fundraiser may have been deleted since; the payment is still recorded.
+  const fundraiser = await payload
+    .findByID({
+      id: metadata[FUNDRAISER_METADATA_KEY],
+      collection: slugs.fundraisers,
+      depth: 0,
+      overrideAccess: true,
+      req,
+    })
+    .catch(() => null)
+
+  // The fundraiser's tenant, or the one written when the donation started if
+  // the fundraiser has gone.
+  const tenantId = tenantOf(pluginConfig, fundraiser) ?? tenantFromMetadata(metadata)
+
   if (typeof data.email === 'string' && data.email) {
-    contactId = (await upsertContact(req, slugs.contacts, { ...data, email: data.email })).id
+    contactId = (
+      await upsertContact(
+        req,
+        slugs.contacts,
+        { ...data, email: data.email },
+        { id: tenantId, config: pluginConfig },
+      )
+    ).id
 
     if (customerId) {
       await payload.update({
@@ -115,18 +139,14 @@ async function donationDetails(
     payload.logger.warn('Donation has no contact email; recording it without a contact')
   }
 
-  // The fundraiser may have been deleted since; the payment is still recorded.
-  const fundraiser = await payload
-    .findByID({
-      id: metadata[FUNDRAISER_METADATA_KEY],
-      collection: slugs.fundraisers,
-      depth: 0,
-      overrideAccess: true,
-      req,
-    })
-    .catch(() => null)
-
-  return { contact: contactId, data, fundraiser: fundraiser?.id, source: 'stripe', status: 'succeeded' }
+  return {
+    contact: contactId,
+    data,
+    fundraiser: fundraiser?.id,
+    source: 'stripe',
+    status: 'succeeded',
+    ...tenantData(pluginConfig, tenantId),
+  }
 }
 
 /**
@@ -258,6 +278,7 @@ export async function recordInvoicePayment(
     initialTransaction: first.id,
     source: 'stripe',
     status: 'succeeded',
+    ...tenantData(pluginConfig, tenantOf(pluginConfig, first)),
   }))
 
   if (result.recorded && !result.repeat) {

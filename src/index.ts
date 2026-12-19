@@ -30,9 +30,11 @@ import { sendBroadcastHandler } from './endpoints/sendBroadcastHandler.js'
 import { sendTestEmailHandler } from './endpoints/sendTestBroadcastHandler.js'
 import { stripeWebhookHandler } from './endpoints/stripeWebhookHandler.js'
 import { unsubscribeHandler } from './endpoints/unsubscribeHandler.js'
+import { tenantCollectionSlugs } from './helpers/tenants.js'
 import { fundraisersEnabled } from './payments/config.js'
 import { createSendBroadcastsTask } from './tasks/sendBroadcastsTask.js'
 import { createSendEmailTask } from './tasks/sendEmailTask.js'
+import { scopeCollectionToTenant, tenantField } from './utils/tenant.js'
 
 export * from './types/index.js'
 
@@ -46,7 +48,7 @@ export const mobilizehubPlugin =
     const petitionsEnabled = pluginOptions.petitions !== false
     const lettersEnabled = pluginOptions.letters !== false
 
-    config.collections.push(
+    const collections = [
       generateTagsCollection(pluginOptions),
       generateContactsCollection(pluginOptions),
       generateBroadcastsCollection(pluginOptions),
@@ -72,7 +74,23 @@ export const mobilizehubPlugin =
       ...(pluginOptions.payments && fundraisersEnabled(pluginOptions)
         ? [generateFundraisersCollection({ ...pluginOptions, payments: pluginOptions.payments })]
         : []),
-    )
+    ]
+
+    const tenantFieldName = tenantField(pluginOptions)
+
+    if (tenantFieldName) {
+      const tenantSlugs = tenantCollectionSlugs(pluginOptions)
+
+      config.collections.push(
+        ...collections.map((collection) =>
+          tenantSlugs.includes(collection.slug)
+            ? scopeCollectionToTenant(collection, tenantFieldName)
+            : collection,
+        ),
+      )
+    } else {
+      config.collections.push(...collections)
+    }
 
     if (pluginOptions.disabled) {
       return config

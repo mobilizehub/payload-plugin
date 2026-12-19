@@ -6,6 +6,7 @@ import { createNameField } from '../fields/name.js'
 import { createPublishedAtField } from '../fields/publishedAt.js'
 import { createSlugField } from '../fields/slug.js'
 import { createStatusField } from '../fields/status.js'
+import { scopeCollectionToTenant } from '../utils/tenant.js'
 
 export type CreateContentCollectionOptions = {
   /**
@@ -38,6 +39,12 @@ export type CreateContentCollectionOptions = {
    * Extra tabs shown after the Content tab.
    */
   tabs?: Tab[]
+  /**
+   * In a multi-tenant install, the tenant relationship field (added by the
+   * tenancy plugin). Slugs are then unique within each tenant rather than
+   * across the database.
+   */
+  tenantField?: string
 }
 
 /**
@@ -73,6 +80,7 @@ export const createContentCollection = ({
   overrides,
   sidebarFields = [],
   tabs = [],
+  tenantField,
 }: CreateContentCollectionOptions): CollectionConfig => {
   const defaultFields: Field[] = [
     inSidebar(createNameField()),
@@ -86,7 +94,7 @@ export const createContentCollection = ({
     },
   ]
 
-  return {
+  const collection: CollectionConfig = {
     hierarchy,
     ...(overrides || {}),
     ...(labels || overrides?.labels ? { labels: { ...labels, ...overrides?.labels } } : {}),
@@ -107,4 +115,6 @@ export const createContentCollection = ({
       ...(overrides?.hooks || {}),
     },
   }
+
+  return tenantField ? scopeCollectionToTenant(collection, tenantField) : collection
 }

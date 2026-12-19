@@ -17,5 +17,6 @@ export const petitionSignatureHandler = (pluginConfig: MobilizehubPluginConfig):
     action: getActionDefinitions(pluginConfig).petitions,
     defaultConfirmationMessage: 'Thank you for signing this petition.',
     idKey: 'petitionId',
+    pluginConfig,
     responseIdKey: 'signatureId',
   })

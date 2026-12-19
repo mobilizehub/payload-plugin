@@ -187,6 +187,79 @@ function DonateForm() {
 published fundraiser document as `fundraiser`. `dev/app/(app)/_components/DonateForm.tsx` is a full
 example.
 
+## Multiple organisations
+
+One install and database can serve several organisations (tenants), for example at
+`example.com/<org-slug>/petitions/<petition-slug>`.
+
+Turn on `tenants`, then add [`@payloadcms/plugin-multi-tenant`](https://payloadcms.com/docs/plugins/multi-tenant)
+after this plugin. It adds the `tenant` field, the tenant selector in the admin, and limits each
+user to their own organisations. `mobilizehubTenantCollections` lists this plugin's collections for
+it:
+
+```ts
+import { multiTenantPlugin } from '@payloadcms/plugin-multi-tenant'
+import { mobilizehubPlugin } from '@mobilizehub/payload-plugin'
+import { mobilizehubTenantCollections } from '@mobilizehub/payload-plugin/helpers'
+
+const mobilizehubConfig = { email, tenants: true /* , ... */ }
+
+export default buildConfig({
+  collections: [
+    { slug: 'tenants', fields: [{ name: 'name', type: 'text' }, { name: 'slug', type: 'text' }] },
+    // ...
+  ],
+  plugins: [
+    mobilizehubPlugin(mobilizehubConfig),
+    multiTenantPlugin({
+      collections: { ...mobilizehubTenantCollections(mobilizehubConfig), pages: {} },
+    }),
+  ],
+})
+```
+
+With `tenants` on:
+
+- **Slugs and tag names** are unique within each organisation rather than across the database, so
+  two organisations can both have a petition at `save-the-park`. `createContentCollection` takes a
+  `tenantField` option to do the same for your own collections.
+- **Contacts** belong to one organisation. The same email in two organisations is two contacts, and
+  each organisation's actions, donations and broadcasts only touch its own.
+- **Submissions, donations and emails** take their organisation from the petition, form, letter,
+  fundraiser or broadcast they belong to, never from the request.
+- **Broadcasts** only go to their organisation's contacts, and the broadcast endpoints respect the
+  logged-in user's access, so nobody can send another organisation's broadcast.
+- **Payments** still go to one Stripe account. Each donation is recorded against its fundraiser's
+  organisation.
+
+Your frontend routes by organisation: find the tenant from the URL, then look documents up within
+it.
+
+```ts
+// app/[org]/petitions/[slug]/page.tsx
+const {
+  docs: [tenant],
+} = await payload.find({
+  collection: 'tenants',
+  overrideAccess: true, // the multi-tenant plugin keeps tenants private
+  where: { slug: { equals: org } },
+})
+
+const {
+  docs: [petition],
+} = await payload.find({
+  collection: 'petitions',
+  where: { and: [{ tenant: { equals: tenant.id } }, { slug: { equals: slug } }] },
+})
+```
+
+The plugin's endpoints are unchanged: they take the document's ID, and the organisation comes from
+the document. `dev-tenants/` is a full example.
+
+If you use your own tenancy setup instead of `@payloadcms/plugin-multi-tenant`, give each listed
+collection a relationship field to your tenants collection, named `tenant` or set with
+`tenants: { field: '...' }`.
+
 ## Overriding the emails collection
 
 `emailsOverrides.fields` replaces the whole field set, so any override must keep the fields the
@@ -245,14 +318,24 @@ cp dev/.env.example dev/.env
 pnpm dev
 ```
 
+`dev/` is a standard single-organisation site. `dev-tenants/` is the same plugin with `tenants`
+on: two organisations at `/forest-friends` and `/river-keepers`, each with a `save-the-park`
+petition. Start it on port 3001 with `pnpm dev:tenants`. It records emails rather than sending
+them, so it only needs a `.env` for payments: copy `dev-tenants/.env.example` to
+`dev-tenants/.env` and set the Stripe keys. Log in as `dev@mobilizehub.com` (every organisation), or
+`forest@mobilizehub.com` or `river@mobilizehub.com` (one each), all with the password `test`.
+
 ### Testing
 
 ```bash
 # Run all tests
 pnpm test
 
-# Run integration tests
+# Run integration tests (both dev apps)
 pnpm test:int
+
+# Run one app's integration tests
+pnpm test:int --project dev-tenants
 
 # Run E2E tests
 pnpm test:e2e

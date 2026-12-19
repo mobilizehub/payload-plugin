@@ -47,6 +47,9 @@ importers:
       '@payloadcms/next':
         specifier: 4.0.0-beta.15
         version: 4.0.0-beta.15(@types/react@19.3.3)(graphql@16.12.0)(monaco-editor@0.55.1)(next@16.5.1(@babel/core@7.29.19)(@playwright/test@1.56.1)(@types/node@24.19.5)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(sass@1.77.4))(payload@4.0.0-beta.15(graphql@16.12.0)(typescript@6.0.3))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(typescript@6.0.3)
+      '@payloadcms/plugin-multi-tenant':
+        specifier: 4.0.0-beta.15
+        version: 4.0.0-beta.15(@payloadcms/ui@4.0.0-beta.15(@types/react@19.3.3)(monaco-editor@0.55.1)(payload@4.0.0-beta.15(graphql@16.12.0)(typescript@6.0.3))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(typescript@6.0.3))(payload@4.0.0-beta.15(graphql@16.12.0)(typescript@6.0.3))
       '@payloadcms/richtext-lexical':
         specifier: 4.0.0-beta.15
         version: 4.0.0-beta.15(@faceless-ui/modal@3.0.2(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(@faceless-ui/scroll-info@2.0.0(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(@types/react@19.3.3)(monaco-editor@0.55.1)(payload@4.0.0-beta.15(graphql@16.12.0)(typescript@6.0.3))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(typescript@6.0.3)(yjs@13.6.27)
@@ -1914,6 +1917,12 @@ packages:
     peerDependencies:
       graphql: ^16.8.1
       next: '>=16.4.5 <17.0.0'
+      payload: 4.0.0-beta.15
+
+  '@payloadcms/plugin-multi-tenant@4.0.0-beta.15':
+    resolution: {integrity: sha512-z7koMUc76QZ9Z+9eYt1WnyjQOw2I/BxTalJj2ZHs76x7BEfgScsA1nZ/GhIaf1US6FJKaeCZ8jdxMm4iwPvKJA==}
+    peerDependencies:
+      '@payloadcms/ui': 4.0.0-beta.15
       payload: 4.0.0-beta.15
 
   '@payloadcms/richtext-lexical@4.0.0-beta.15':
@@ -7566,6 +7575,11 @@ snapshots:
       - react-dom
       - supports-color
       - typescript
+
+  '@payloadcms/plugin-multi-tenant@4.0.0-beta.15(@payloadcms/ui@4.0.0-beta.15(@types/react@19.3.3)(monaco-editor@0.55.1)(payload@4.0.0-beta.15(graphql@16.12.0)(typescript@6.0.3))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(typescript@6.0.3))(payload@4.0.0-beta.15(graphql@16.12.0)(typescript@6.0.3))':
+    dependencies:
+      '@payloadcms/ui': 4.0.0-beta.15(@types/react@19.3.3)(monaco-editor@0.55.1)(payload@4.0.0-beta.15(graphql@16.12.0)(typescript@6.0.3))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(typescript@6.0.3)
+      payload: 4.0.0-beta.15(graphql@16.12.0)(typescript@6.0.3)
 
   '@payloadcms/richtext-lexical@4.0.0-beta.15(@faceless-ui/modal@3.0.2(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(@faceless-ui/scroll-info@2.0.0(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(@types/react@19.3.3)(monaco-editor@0.55.1)(payload@4.0.0-beta.15(graphql@16.12.0)(typescript@6.0.3))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(typescript@6.0.3)(yjs@13.6.27)':
     dependencies:
