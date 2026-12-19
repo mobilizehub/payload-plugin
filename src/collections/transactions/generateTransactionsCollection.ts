@@ -142,10 +142,12 @@ export const generateTransactionsCollection = (
       label: 'Amount refunded',
       min: 0,
     },
+    // Stripe's IDs, for matching webhooks to transactions. Staff reach the
+    // payment with View in Stripe instead.
     {
       name: 'stripePaymentIntentId',
       type: 'text',
-      admin: { ...readOnly, condition: (data) => Boolean(data?.stripePaymentIntentId) },
+      admin: { hidden: true },
       index: true,
       label: 'Stripe PaymentIntent',
       unique: true,
@@ -153,7 +155,7 @@ export const generateTransactionsCollection = (
     {
       name: 'stripeInvoiceId',
       type: 'text',
-      admin: { ...readOnly, condition: (data) => Boolean(data?.stripeInvoiceId) },
+      admin: { hidden: true },
       index: true,
       label: 'Stripe invoice',
       unique: true,
@@ -161,7 +163,7 @@ export const generateTransactionsCollection = (
     {
       name: 'stripeSubscriptionId',
       type: 'text',
-      admin: { ...readOnly, condition: (data) => Boolean(data?.stripeSubscriptionId) },
+      admin: { hidden: true },
       index: true,
       label: 'Stripe subscription',
     },
