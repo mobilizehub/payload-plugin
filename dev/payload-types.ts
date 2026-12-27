@@ -164,6 +164,8 @@ export type LexicalNodes_A61051A9 =
       | 'letters'
       | 'transactions'
       | 'donations'
+      | 'memberships'
+      | 'members'
       | 'payload-kv'
       | 'users'
       | 'payload-jobs'
@@ -210,6 +212,8 @@ export interface Config {
     letters: Letter;
     transactions: Transaction;
     donations: Donation;
+    memberships: Membership;
+    members: Member;
     'payload-kv': PayloadKv;
     users: User;
     'payload-jobs': PayloadJob;
@@ -224,6 +228,7 @@ export interface Config {
       petitionSignatures: 'petitionSignatures';
       letterSubmissions: 'letterSubmissions';
       transactions: 'transactions';
+      memberships: 'members';
     };
     broadcasts: {
       emails: 'emails';
@@ -239,6 +244,9 @@ export interface Config {
     };
     donations: {
       transactions: 'transactions';
+    };
+    memberships: {
+      members: 'members';
     };
   };
   collectionsSelect: {
@@ -257,6 +265,8 @@ export interface Config {
     letters: LettersSelect<false> | LettersSelect<true>;
     transactions: TransactionsSelect<false> | TransactionsSelect<true>;
     donations: DonationsSelect<false> | DonationsSelect<true>;
+    memberships: MembershipsSelect<false> | MembershipsSelect<true>;
+    members: MembersSelect<false> | MembersSelect<true>;
     'payload-kv': PayloadKvSelect<false> | PayloadKvSelect<true>;
     users: UsersSelect<false> | UsersSelect<true>;
     'payload-jobs': PayloadJobsSelect<false> | PayloadJobsSelect<true>;
@@ -747,6 +757,11 @@ export interface Contact {
     hasNextPage?: boolean;
     totalDocs?: number;
   };
+  memberships?: {
+    docs?: (number | Member)[];
+    hasNextPage?: boolean;
+    totalDocs?: number;
+  };
   createdBy?: {
     relationTo: 'users';
     value: number | User;
@@ -791,6 +806,7 @@ export interface Form {
   headline?: string | null;
   content?: LexicalRichText<LexicalNodes_A61051A9> | null;
   tags?: (number | Tag)[] | null;
+  membership?: (number | null) | Membership;
   legend?: string | null;
   contactFields?:
     | (
@@ -822,6 +838,152 @@ export interface Form {
   };
   formSubmissions?: {
     docs?: (number | FormSubmission)[];
+    hasNextPage?: boolean;
+    totalDocs?: number;
+  };
+  createdBy?: {
+    relationTo: 'users';
+    value: number | User;
+  } | null;
+  updatedBy?: {
+    relationTo: 'users';
+    value: number | User;
+  } | null;
+  updatedAt: string;
+  createdAt: string;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "memberships".
+ */
+export interface Membership {
+  id: number;
+  name: string;
+  description?: string | null;
+  members?: {
+    docs?: (number | Member)[];
+    hasNextPage?: boolean;
+    totalDocs?: number;
+  };
+  createdBy?: {
+    relationTo: 'users';
+    value: number | User;
+  } | null;
+  updatedBy?: {
+    relationTo: 'users';
+    value: number | User;
+  } | null;
+  updatedAt: string;
+  createdAt: string;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "members".
+ */
+export interface Member {
+  id: number;
+  contact: number | Contact;
+  membership: number | Membership;
+  status: 'active' | 'lapsed' | 'cancelled';
+  startedAt?: string | null;
+  endsAt?: string | null;
+  source: 'action' | 'subscription' | 'manual';
+  submission?:
+    | ({
+        relationTo: 'formSubmissions';
+        value: number | FormSubmission;
+      } | null)
+    | ({
+        relationTo: 'petitionSignatures';
+        value: number | PetitionSignature;
+      } | null)
+    | ({
+        relationTo: 'letterSubmissions';
+        value: number | LetterSubmission;
+      } | null)
+    | ({
+        relationTo: 'transactions';
+        value: number | Transaction;
+      } | null);
+  createdBy?: {
+    relationTo: 'users';
+    value: number | User;
+  } | null;
+  updatedBy?: {
+    relationTo: 'users';
+    value: number | User;
+  } | null;
+  updatedAt: string;
+  createdAt: string;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "petitionSignatures".
+ */
+export interface PetitionSignature {
+  id: number;
+  petition: number | Petition;
+  contact?: (number | null) | Contact;
+  createdAt: string;
+  data?:
+    | {
+        [k: string]: unknown;
+      }
+    | unknown[]
+    | string
+    | number
+    | boolean
+    | null;
+  updatedAt: string;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "petitions".
+ */
+export interface Petition {
+  id: number;
+  name: string;
+  status?: ('draft' | 'published') | null;
+  slug: string;
+  publishedAt?: string | null;
+  headline?: string | null;
+  content?: LexicalRichText<LexicalNodes_A61051A9> | null;
+  target?: string | null;
+  ask?: string | null;
+  goal?: number | null;
+  tags?: (number | Tag)[] | null;
+  membership?: (number | null) | Membership;
+  legend?: string | null;
+  contactFields?:
+    | (
+        | Email
+        | EmailOptIn
+        | FirstName
+        | LastName
+        | MobileNumber
+        | MobileOptIn
+        | Address
+        | City
+        | State
+        | Zip
+        | Country
+      )[]
+    | null;
+  submitButtonLabel?: string | null;
+  confirmationType?: ('message' | 'redirect') | null;
+  confirmationMessage?: LexicalRichText<LexicalNodes_A61051A9> | null;
+  url?: string | null;
+  autoresponse: {
+    enabled?: boolean | null;
+    fromName: string;
+    fromAddress: string;
+    replyTo?: string | null;
+    subject?: string | null;
+    previewText?: string | null;
+    content?: LexicalRichText<LexicalNodes_A61051A9> | null;
+  };
+  petitionSignatures?: {
+    docs?: (number | PetitionSignature)[];
     hasNextPage?: boolean;
     totalDocs?: number;
   };
@@ -959,87 +1121,6 @@ export interface Country {
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "petitionSignatures".
- */
-export interface PetitionSignature {
-  id: number;
-  petition: number | Petition;
-  contact?: (number | null) | Contact;
-  createdAt: string;
-  data?:
-    | {
-        [k: string]: unknown;
-      }
-    | unknown[]
-    | string
-    | number
-    | boolean
-    | null;
-  updatedAt: string;
-}
-/**
- * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "petitions".
- */
-export interface Petition {
-  id: number;
-  name: string;
-  status?: ('draft' | 'published') | null;
-  slug: string;
-  publishedAt?: string | null;
-  headline?: string | null;
-  content?: LexicalRichText<LexicalNodes_A61051A9> | null;
-  target?: string | null;
-  ask?: string | null;
-  goal?: number | null;
-  tags?: (number | Tag)[] | null;
-  legend?: string | null;
-  contactFields?:
-    | (
-        | Email
-        | EmailOptIn
-        | FirstName
-        | LastName
-        | MobileNumber
-        | MobileOptIn
-        | Address
-        | City
-        | State
-        | Zip
-        | Country
-      )[]
-    | null;
-  submitButtonLabel?: string | null;
-  confirmationType?: ('message' | 'redirect') | null;
-  confirmationMessage?: LexicalRichText<LexicalNodes_A61051A9> | null;
-  url?: string | null;
-  autoresponse: {
-    enabled?: boolean | null;
-    fromName: string;
-    fromAddress: string;
-    replyTo?: string | null;
-    subject?: string | null;
-    previewText?: string | null;
-    content?: LexicalRichText<LexicalNodes_A61051A9> | null;
-  };
-  petitionSignatures?: {
-    docs?: (number | PetitionSignature)[];
-    hasNextPage?: boolean;
-    totalDocs?: number;
-  };
-  createdBy?: {
-    relationTo: 'users';
-    value: number | User;
-  } | null;
-  updatedBy?: {
-    relationTo: 'users';
-    value: number | User;
-  } | null;
-  updatedAt: string;
-  createdAt: string;
-}
-/**
- * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "letterSubmissions".
  */
 export interface LetterSubmission {
@@ -1081,6 +1162,7 @@ export interface Letter {
   email: string;
   editable?: boolean | null;
   tags?: (number | Tag)[] | null;
+  membership?: (number | null) | Membership;
   legend?: string | null;
   contactFields?:
     | (
@@ -1259,6 +1341,7 @@ export interface Donation {
   frequencies: ('one-off' | 'monthly' | 'yearly')[];
   defaultFrequency?: ('one-off' | 'monthly' | 'yearly') | null;
   tags?: (number | Tag)[] | null;
+  membership?: (number | null) | Membership;
   legend?: string | null;
   contactFields?:
     | (
@@ -1509,6 +1592,14 @@ export interface PayloadLockedDocument {
         value: number | Donation;
       } | null)
     | ({
+        relationTo: 'memberships';
+        value: number | Membership;
+      } | null)
+    | ({
+        relationTo: 'members';
+        value: number | Member;
+      } | null)
+    | ({
         relationTo: 'users';
         value: number | User;
       } | null);
@@ -1681,6 +1772,7 @@ export interface ContactsSelect<T extends boolean = true> {
   petitionSignatures?: T;
   letterSubmissions?: T;
   transactions?: T;
+  memberships?: T;
   createdBy?: T;
   updatedBy?: T;
   updatedAt?: T;
@@ -1776,6 +1868,7 @@ export interface FormsSelect<T extends boolean = true> {
   headline?: T;
   content?: T;
   tags?: T;
+  membership?: T;
   legend?: T;
   contactFields?:
     | T
@@ -1916,6 +2009,7 @@ export interface PetitionsSelect<T extends boolean = true> {
   ask?: T;
   goal?: T;
   tags?: T;
+  membership?: T;
   legend?: T;
   contactFields?:
     | T
@@ -2063,6 +2157,7 @@ export interface LettersSelect<T extends boolean = true> {
   email?: T;
   editable?: T;
   tags?: T;
+  membership?: T;
   legend?: T;
   contactFields?:
     | T
@@ -2233,6 +2328,7 @@ export interface DonationsSelect<T extends boolean = true> {
   frequencies?: T;
   defaultFrequency?: T;
   tags?: T;
+  membership?: T;
   legend?: T;
   contactFields?:
     | T
@@ -2342,6 +2438,36 @@ export interface DonationsSelect<T extends boolean = true> {
         content?: T;
       };
   transactions?: T;
+  createdBy?: T;
+  updatedBy?: T;
+  updatedAt?: T;
+  createdAt?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "memberships_select".
+ */
+export interface MembershipsSelect<T extends boolean = true> {
+  name?: T;
+  description?: T;
+  members?: T;
+  createdBy?: T;
+  updatedBy?: T;
+  updatedAt?: T;
+  createdAt?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "members_select".
+ */
+export interface MembersSelect<T extends boolean = true> {
+  contact?: T;
+  membership?: T;
+  status?: T;
+  startedAt?: T;
+  endsAt?: T;
+  source?: T;
+  submission?: T;
   createdBy?: T;
   updatedBy?: T;
   updatedAt?: T;
@@ -2540,6 +2666,8 @@ export interface CollectionQueryWidget {
       | 'letters'
       | 'transactions'
       | 'donations'
+      | 'memberships'
+      | 'members'
       | 'users';
     where?:
       | {
@@ -2575,6 +2703,8 @@ export interface ActivityWidget {
           | 'letters'
           | 'transactions'
           | 'donations'
+          | 'memberships'
+          | 'members'
           | 'users'
         )[]
       | null;

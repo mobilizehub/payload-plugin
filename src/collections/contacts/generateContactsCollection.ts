@@ -5,6 +5,7 @@ import iso from 'i18n-iso-countries'
 import type { MobilizehubPluginConfig } from '../../types/index.js'
 
 import { authenticated } from '../../access/authenticated.js'
+import { membershipsEnabled } from '../../memberships/config.js'
 import { type CollectionSlugOverrides, getCollectionSlugs } from '../../utils/collection-slugs.js'
 
 /**
@@ -38,7 +39,7 @@ const countryOptions = Object.entries(iso.getNames('en', { select: 'official' })
  */
 export const generateContactsCollection = (
   contactsConfig: CollectionSlugOverrides &
-    Pick<MobilizehubPluginConfig, 'letters' | 'payments' | 'petitions'>,
+    Pick<MobilizehubPluginConfig, 'letters' | 'memberships' | 'payments' | 'petitions'>,
 ): CollectionConfig => {
   const slugs = getCollectionSlugs(contactsConfig)
 
@@ -184,6 +185,22 @@ export const generateContactsCollection = (
                   } satisfies Field,
                 ],
                 label: 'Transactions',
+              },
+            ]
+          : []),
+        ...(membershipsEnabled(contactsConfig)
+          ? [
+              {
+                fields: [
+                  {
+                    name: 'memberships',
+                    type: 'join',
+                    admin: { defaultColumns: ['membership', 'status', 'startedAt', 'endsAt', 'source'] },
+                    collection: slugs.members,
+                    on: 'contact',
+                  } satisfies Field,
+                ],
+                label: 'Memberships',
               },
             ]
           : []),

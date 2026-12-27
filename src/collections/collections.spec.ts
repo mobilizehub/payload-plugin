@@ -298,6 +298,53 @@ describe('transactions', () => {
     expect(slugsOf(on)).toContain('transactions')
     expect(tabsOf(on)).toContain('Transactions')
   })
+
+  it('adds memberships, members, a Memberships tab and a Membership field on actions unless turned off', async () => {
+    const build = (options: MobilizehubPluginConfig) =>
+      buildConfig({
+        collections: [{ slug: 'users', auth: true, fields: [] }],
+        db: sqliteAdapter({ client: { url: 'file::memory:' } }),
+        editor: lexicalEditor(),
+        plugins: [mobilizehubPlugin(options)],
+        secret: 'test-secret',
+      })
+    const hasMembershipField = (collection: { fields: Field[] } | undefined) =>
+      JSON.stringify(collection?.fields ?? []).includes('"name":"membership"')
+    const hasMemberships = (config: Awaited<ReturnType<typeof build>>) => ({
+      collections: ['memberships', 'members'].every((slug) =>
+        config.collections.some((c) => c.slug === slug),
+      ),
+      fields: ['forms', 'petitions', 'letters'].every((slug) =>
+        hasMembershipField(config.collections.find((c) => c.slug === slug)),
+      ),
+      tab: Boolean(
+        config.collections
+          .find((c) => c.slug === 'contacts')
+          ?.fields.find((f): f is TabsField => f.type === 'tabs')
+          ?.tabs.some((t) => t.label === 'Memberships'),
+      ),
+    })
+
+    // Memberships don't need payments.
+    expect(hasMemberships(await build({ email: () => email }))).toEqual({
+      collections: true,
+      fields: true,
+      tab: true,
+    })
+    expect(
+      hasMembershipField(
+        (await build({ email: () => email, payments })).collections.find(
+          (c) => c.slug === 'donations',
+        ),
+      ),
+    ).toBe(true)
+    expect(hasMemberships(await build({ email: () => email, memberships: false }))).toEqual({
+      collections: false,
+      fields: false,
+      tab: false,
+    })
+  })
+
 })
 
 describe('broadcasts layout', () => {

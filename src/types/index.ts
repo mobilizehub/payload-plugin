@@ -145,7 +145,8 @@ export type Currency = {
 }
 
 /**
- * Payments through Stripe: donations and the transactions they create.
+ * Payments through Stripe: donations, memberships and the transactions they
+ * create.
  */
 export type PaymentsConfig = {
   /**
@@ -261,6 +262,21 @@ export type MobilizehubPluginConfig = {
    * Overrides for the letter submissions collection
    */
   letterSubmissionsOverrides?: CollectionOverride
+  /**
+   * Set to false to turn off memberships: no memberships or members
+   * collections, and no Membership field on actions.
+   * @default true
+   */
+  memberships?: boolean
+  /**
+   * Overrides for the memberships collection. Only used when memberships are on.
+   */
+  membershipsOverrides?: CollectionOverride
+  /**
+   * Overrides for the members collection, which links contacts to their
+   * memberships. Only used when memberships are on.
+   */
+  membersOverrides?: CollectionOverride
   /**
    * Take donations through Stripe. Payments are off unless
    * this is set. Needs the `stripe` package installed.

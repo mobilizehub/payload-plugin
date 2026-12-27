@@ -7,6 +7,7 @@ import { createContentCollection } from '../collections/createContentCollection.
 import { createAutoresponseFields } from '../fields/autoresponse.js'
 import { createConfirmationFields } from '../fields/confirmation.js'
 import { createContactFieldsConfig } from '../fields/contact-fields.js'
+import { createMembershipField, membershipsEnabled } from '../memberships/config.js'
 import { getCollectionSlugs } from '../utils/collection-slugs.js'
 
 export type CreateActionCollectionOptions = {
@@ -47,8 +48,8 @@ export type CreateActionCollectionOptions = {
 
 /**
  * Creates the collection for an action: a content collection with a Settings
- * tab for how the action works (such as a donation's amounts) and the tags
- * given to contacts, a Form tab holding the contact fields and confirmation,
+ * tab for how the action works (such as a donation's amounts) and the tags and
+ * membership given to contacts, a Form tab holding the contact fields and confirmation,
  * an Autoresponse tab, and a Submissions tab listing what contacts have
  * submitted.
  */
@@ -99,6 +100,7 @@ export const createActionCollection = ({
           fields: [
             ...settingsFields,
             tagsField,
+            ...(membershipsEnabled(pluginConfig) ? [createMembershipField(pluginConfig)] : []),
           ],
           label: 'Settings',
         },

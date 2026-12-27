@@ -16,6 +16,8 @@ export type CollectionSlugOverrides = Partial<
     | 'formSubmissionsOverrides'
     | 'lettersOverrides'
     | 'letterSubmissionsOverrides'
+    | 'membershipsOverrides'
+    | 'membersOverrides'
     | 'petitionSignaturesOverrides'
     | 'petitionsOverrides'
     | 'tagsOverrides'
@@ -33,6 +35,8 @@ export type CollectionSlugs = {
   formSubmissions: CollectionSlug
   letters: CollectionSlug
   letterSubmissions: CollectionSlug
+  members: CollectionSlug
+  memberships: CollectionSlug
   petitions: CollectionSlug
   petitionSignatures: CollectionSlug
   tags: CollectionSlug
@@ -58,6 +62,8 @@ export function getCollectionSlugs(config: CollectionSlugOverrides): CollectionS
     formSubmissions: config.formSubmissionsOverrides?.slug || 'formSubmissions',
     letters: config.lettersOverrides?.slug || 'letters',
     letterSubmissions: config.letterSubmissionsOverrides?.slug || 'letterSubmissions',
+    members: config.membersOverrides?.slug || 'members',
+    memberships: config.membershipsOverrides?.slug || 'memberships',
     petitions: config.petitionsOverrides?.slug || 'petitions',
     petitionSignatures: config.petitionSignaturesOverrides?.slug || 'petitionSignatures',
     tags: config.tagsOverrides?.slug || 'tags',

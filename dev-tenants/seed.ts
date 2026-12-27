@@ -48,8 +48,8 @@ export const SEED_TENANTS = [
  *
  * - a super admin (`dev@mobilizehub.com` / `test`) who sees every organisation
  * - two organisations, each with an admin (password `test`) who sees only theirs
- * - per organisation: a home page, a tag, a `save-the-park` petition and a
- *   donation
+ * - per organisation: a home page, a tag, a `save-the-park` petition, a
+ *   membership, and a donation whose monthly donors become members
  */
 export async function seed(payload: Payload) {
   const { totalDocs } = await payload.count({ collection: 'tenants', overrideAccess: true })
@@ -112,6 +112,12 @@ export async function seed(payload: Payload) {
       overrideAccess: true,
     })
 
+    const member = await payload.create({
+      collection: 'memberships',
+      data: { name: 'Member', tenant: tenant.id },
+      overrideAccess: true,
+    })
+
     await payload.create({
       collection: 'donations',
       data: {
@@ -126,6 +132,7 @@ export async function seed(payload: Payload) {
         defaultAmount: 25,
         frequencies: ['one-off', 'monthly'],
         headline: `Chip in to ${name}`,
+        membership: member.id,
         minimumAmount: 5,
         status: 'published',
         submitButtonLabel: 'Donate',

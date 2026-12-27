@@ -4,6 +4,8 @@ import type { CollectionOverride, MobilizehubPluginConfig } from '../types/index
 import type { ActionDefinition } from './definitions.js'
 
 import { authenticated } from '../access/authenticated.js'
+import { membershipsEnabled } from '../memberships/config.js'
+import { createSubmissionMembershipHook } from '../memberships/hooks.js'
 import { getCollectionSlugs } from '../utils/collection-slugs.js'
 import { createProcessSubmissionHook } from './hooks/processSubmission.js'
 import { createSendAutoresponseHook } from './hooks/sendAutoresponse.js'
@@ -34,7 +36,7 @@ export type CreateSubmissionsCollectionOptions = {
  *
  * Submissions are created only by the plugin's endpoint, read only by logged-in
  * users, and never updated. Creating one links or creates the contact, applies
- * the action's tags and sends the autoresponse.
+ * the action's tags and membership, and sends the autoresponse.
  */
 export const createSubmissionsCollection = ({
   action,
@@ -111,6 +113,9 @@ export const createSubmissionsCollection = ({
       ...(overrides?.hooks || {}),
       afterChange: [
         ...afterChange,
+        ...(membershipsEnabled(pluginConfig)
+          ? [createSubmissionMembershipHook(pluginConfig, action)]
+          : []),
         createSendAutoresponseHook(pluginConfig, action),
         ...(overrides?.hooks?.afterChange || []),
       ],

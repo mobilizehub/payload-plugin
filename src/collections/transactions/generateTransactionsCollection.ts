@@ -3,9 +3,10 @@ import type { CollectionBeforeOperationHook, CollectionConfig, Field } from 'pay
 import type { MobilizehubPluginConfig, PaymentsConfig } from '../../types/index.js'
 
 import { authenticated } from '../../access/authenticated.js'
+import { membershipsEnabled } from '../../memberships/config.js'
 import { donationsEnabled } from '../../payments/config.js'
 import { frequencyOptions } from '../../payments/frequencies.js'
-import { createPaymentFollowUpHook } from '../../payments/hooks.js'
+import { createPaymentFollowUpHook, createPaymentMembershipHook } from '../../payments/hooks.js'
 import { stripeMode } from '../../payments/stripe/client.js'
 import { getCollectionSlugs } from '../../utils/collection-slugs.js'
 
@@ -238,6 +239,9 @@ export const generateTransactionsCollection = (
       ...(overrides?.hooks || {}),
       afterChange: [
         ...(donationsEnabled(pluginConfig) ? [createPaymentFollowUpHook(pluginConfig)] : []),
+        ...(donationsEnabled(pluginConfig) && membershipsEnabled(pluginConfig)
+          ? [createPaymentMembershipHook(pluginConfig)]
+          : []),
         ...(overrides?.hooks?.afterChange || []),
       ],
       beforeOperation: [selectCurrencyWithAmount, ...(overrides?.hooks?.beforeOperation || [])],

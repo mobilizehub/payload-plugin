@@ -2157,3 +2157,389 @@ describe('recording a payment', () => {
     }
   })
 })
+
+describe('memberships', () => {
+  // Each payment queues its donation's autoresponse. Run them, so later
+  // test runs on this database don't find them ahead of their own jobs.
+  afterAll(async () => {
+    await payload.jobs.run({ limit: 100, overrideAccess: true, queue: 'send-emails' })
+  })
+
+  const webhook = () =>
+    config.endpoints.find((e) => e.path === '/webhooks/stripe' && e.method === 'post')!.handler
+
+  const deliver = async (event: Stripe.Event) =>
+    webhook()(await signedStripeRequest(payload, event))
+
+  const unique = () => `${Date.now()}-${Math.random().toString(36).slice(2)}`
+
+  const createType = () =>
+    payload.create({
+      collection: 'memberships',
+      data: { name: `Member ${unique()}` },
+      overrideAccess: true,
+    })
+
+  const donation = (extra: Record<string, unknown> = {}) =>
+    payload.create({
+      collection: 'donations',
+      data: {
+        name: `Members ${unique()}`,
+        slug: `members-${unique()}`,
+        contactFields: [{ blockType: 'email', label: 'Email', required: true }],
+        currency: 'NZD',
+        frequencies: ['one-off', 'monthly', 'yearly'],
+        status: 'published',
+        ...extra,
+      },
+      overrideAccess: true,
+    })
+
+  const contactOf = async (email: string) =>
+    (
+      await payload.find({
+        collection: 'contacts',
+        depth: 0,
+        overrideAccess: true,
+        where: { email: { equals: email } },
+      })
+    ).docs[0]
+
+  const membershipsOf = async (email: string) => {
+    const contact = await contactOf(email)
+
+    if (!contact) {
+      return []
+    }
+
+    return (
+      await payload.find({
+        collection: 'members',
+        depth: 0,
+        overrideAccess: true,
+        sort: 'createdAt',
+        where: { contact: { equals: contact.id } },
+      })
+    ).docs
+  }
+
+  const staff = async () =>
+    (await payload.find({ collection: 'users', limit: 1, overrideAccess: true })).docs[0]
+
+  let sequence = 0
+
+  const invoicePaid = (subscription: string, metadata: Record<string, string>) => {
+    const now = Math.floor(Date.now() / 1000)
+
+    return stripeEvent('invoice.paid', {
+      id: `in_test_member_${Date.now()}_${++sequence}`,
+      amount_paid: 1000,
+      billing_reason: 'subscription_create',
+      created: now,
+      currency: 'nzd',
+      customer: `cus_test_member_${sequence}`,
+      lines: { data: [{ period: { end: now + 30 * 24 * 60 * 60, start: now } }] },
+      object: 'invoice',
+      parent: { type: 'subscription_details', subscription_details: { metadata, subscription } },
+      status_transitions: { paid_at: now },
+    })
+  }
+
+  const mockInvoicePayments = async () => {
+    // The webhook uses this same client, created once per key.
+    const stripe = await getStripe({ stripe: { secretKey: 'sk_test_unset' } })
+
+    return vi.spyOn(stripe.invoicePayments, 'list').mockImplementation(
+      (params) =>
+        Promise.resolve({
+          data: [{ payment: { type: 'payment_intent', payment_intent: `pi_for_${params?.invoice}` } }],
+        }) as never,
+    )
+  }
+
+  const giveMonthly = (page: { id: number | string }, email: string, subscription: string) =>
+    deliver(
+      invoicePaid(subscription, {
+        contact_email: email,
+        mobilizehub_donation: String(page.id),
+        mobilizehub_frequency: 'monthly',
+      }),
+    )
+
+  it('makes a contact who signs a petition with a membership a member', async () => {
+    const type = await createType()
+    const petition = await payload.create({
+      collection: 'petitions',
+      data: {
+        name: `Members petition ${unique()}`,
+        slug: `members-petition-${unique()}`,
+        contactFields: [{ blockType: 'email', label: 'Email', required: true }],
+        membership: type.id,
+        status: 'published',
+      },
+      overrideAccess: true,
+    })
+    const email = `signer-${unique()}@example.com`
+    const signature = await payload.create({
+      collection: 'petitionSignatures',
+      data: { data: { email }, petition: petition.id },
+      overrideAccess: true,
+    })
+
+    expect(await membershipsOf(email)).toMatchObject([
+      {
+        membership: type.id,
+        source: 'action',
+        status: 'active',
+        submission: { relationTo: 'petitionSignatures', value: signature.id },
+      },
+    ])
+  })
+
+  it("makes a monthly donor a member of the donation's type, once", async () => {
+    const type = await createType()
+    const page = await donation({ membership: type.id })
+    const email = `member-${unique()}@example.com`
+    const subscription = `sub_test_member_${unique()}`
+    const invoicePayments = await mockInvoicePayments()
+
+    try {
+      const first = invoicePaid(subscription, {
+        contact_email: email,
+        mobilizehub_donation: String(page.id),
+        mobilizehub_frequency: 'monthly',
+      })
+
+      expect((await deliver(first)).status).toBe(200)
+      expect((await deliver(first)).status).toBe(200)
+
+      const {
+        docs: [transaction],
+      } = await payload.find({
+        collection: 'transactions',
+        depth: 0,
+        overrideAccess: true,
+        where: { stripeSubscriptionId: { equals: subscription } },
+      })
+
+      expect(await membershipsOf(email)).toMatchObject([
+        {
+          membership: type.id,
+          source: 'subscription',
+          status: 'active',
+          submission: { relationTo: 'transactions', value: transaction.id },
+        },
+      ])
+    } finally {
+      invoicePayments.mockRestore()
+    }
+  })
+
+  it('gives no membership when the donation has none, and makes a one-off donor a member', async () => {
+    const type = await createType()
+    const withoutType = await donation()
+    const withType = await donation({ membership: type.id })
+    const monthlyEmail = `no-type-${unique()}@example.com`
+    const oneOffEmail = `one-off-${unique()}@example.com`
+    const invoicePayments = await mockInvoicePayments()
+
+    try {
+      await giveMonthly(withoutType, monthlyEmail, `sub_test_no_type_${unique()}`)
+      await deliver(
+        stripeEvent('payment_intent.succeeded', {
+          id: `pi_test_one_off_member_${unique()}`,
+          amount: 2500,
+          amount_received: 2500,
+          created: Math.floor(Date.now() / 1000),
+          currency: 'nzd',
+          metadata: { contact_email: oneOffEmail, mobilizehub_donation: String(withType.id) },
+          object: 'payment_intent',
+          status: 'succeeded',
+        }),
+      )
+
+      expect(await membershipsOf(monthlyEmail)).toHaveLength(0)
+      expect(await membershipsOf(oneOffEmail)).toMatchObject([
+        { membership: type.id, source: 'action', status: 'active' },
+      ])
+    } finally {
+      invoicePayments.mockRestore()
+    }
+  })
+
+  it("follows the subscription", async () => {
+    const type = await createType()
+    const page = await donation({ membership: type.id })
+    const email = `follows-${unique()}@example.com`
+    const subscription = `sub_test_follows_${unique()}`
+    const invoicePayments = await mockInvoicePayments()
+    let created = Math.floor(Date.now() / 1000)
+
+    const change = (
+      type: 'customer.subscription.deleted' | 'customer.subscription.updated',
+      fields: Record<string, unknown>,
+    ) => ({
+      ...stripeEvent(type, { id: subscription, object: 'subscription', ...fields }),
+      created: ++created,
+    })
+
+    const membership = async () => (await membershipsOf(email))[0]
+
+    try {
+      await giveMonthly(page, email, subscription)
+
+      await deliver(change('customer.subscription.updated', { status: 'unpaid' }))
+      expect((await membership())?.status).toBe('lapsed')
+      expect((await membership())?.endsAt).toBeTruthy()
+
+      await deliver(change('customer.subscription.updated', { status: 'active' }))
+      expect((await membership())?.status).toBe('active')
+      expect((await membership())?.endsAt).toBeFalsy()
+
+      await deliver(
+        change('customer.subscription.deleted', {
+          cancellation_details: { reason: 'cancellation_requested' },
+          status: 'canceled',
+        }),
+      )
+      expect(await membership()).toMatchObject({ status: 'cancelled' })
+      expect((await membership())?.endsAt).toBeTruthy()
+    } finally {
+      invoicePayments.mockRestore()
+    }
+  })
+
+  it('creates no second membership for a contact who already has an active one', async () => {
+    const type = await createType()
+    const page = await donation({ membership: type.id })
+    const email = `twice-${unique()}@example.com`
+    const invoicePayments = await mockInvoicePayments()
+
+    try {
+      expect((await giveMonthly(page, email, `sub_test_twice_a_${unique()}`)).status).toBe(200)
+      expect((await giveMonthly(page, email, `sub_test_twice_b_${unique()}`)).status).toBe(200)
+
+      expect(await membershipsOf(email)).toHaveLength(1)
+    } finally {
+      invoicePayments.mockRestore()
+    }
+  })
+
+  it("lets staff add each membership once, but not change or delete a subscription's", async () => {
+    const user = await staff()
+    const type = await createType()
+    const other = await createType()
+    const page = await donation({ membership: type.id })
+    const email = `manual-${unique()}@example.com`
+    const invoicePayments = await mockInvoicePayments()
+
+    try {
+      // A monthly subscription makes them a member of `type`.
+      await giveMonthly(page, email, `sub_test_manual_${unique()}`)
+    } finally {
+      invoicePayments.mockRestore()
+    }
+
+    const contact = await contactOf(email)
+    const [fromSubscription] = await membershipsOf(email)
+    const add = (membership: number | string) =>
+      payload.create({
+        collection: 'members',
+        data: { contact: contact.id, membership },
+        overrideAccess: false,
+        user,
+      })
+
+    await expect(add(type.id)).rejects.toMatchObject({
+      data: { errors: [{ path: 'membership' }] },
+    })
+
+    const manual = await add(other.id)
+
+    expect(manual).toMatchObject({ source: 'manual', status: 'active' })
+
+    // Staff can't edit or delete the subscription's membership.
+    const edited = await payload.update({
+      id: fromSubscription.id,
+      collection: 'members',
+      data: { membership: other.id, status: 'cancelled' },
+      overrideAccess: false,
+      user,
+    })
+
+    expect(edited).toMatchObject({ membership: { id: type.id }, status: 'active' })
+    await expect(
+      payload.delete({ id: fromSubscription.id, collection: 'members', overrideAccess: false, user }),
+    ).rejects.toThrow()
+
+    // An end date can be set while the membership is active.
+    const planned = '2030-12-31T00:00:00.000Z'
+    const ending = await payload.update({
+      id: manual.id,
+      collection: 'members',
+      data: { endsAt: planned },
+      overrideAccess: false,
+      user,
+    })
+
+    expect(ending).toMatchObject({ endsAt: planned, status: 'active' })
+
+    const cancelled = await payload.update({
+      id: manual.id,
+      collection: 'members',
+      data: { status: 'cancelled' },
+      overrideAccess: false,
+      user,
+    })
+
+    expect(cancelled.endsAt).toBe(planned)
+
+    // An end date staff enter is kept.
+    const endsAt = '2026-01-31T00:00:00.000Z'
+    const backdated = await payload.update({
+      id: manual.id,
+      collection: 'members',
+      data: { endsAt, status: 'lapsed' },
+      overrideAccess: false,
+      user,
+    })
+
+    expect(backdated).toMatchObject({ endsAt, status: 'lapsed' })
+
+    // Both show on the contact and on each membership.
+    const withJoins = await payload.findByID({
+      id: contact.id,
+      collection: 'contacts',
+      depth: 0,
+      overrideAccess: true,
+    })
+    const typeWithMembers = await payload.findByID({
+      id: type.id,
+      collection: 'memberships',
+      depth: 0,
+      overrideAccess: true,
+    })
+
+    expect(withJoins.memberships?.docs).toHaveLength(2)
+    expect(typeWithMembers.members?.docs).toEqual([fromSubscription.id])
+  })
+
+  it("won't delete a membership with members", async () => {
+    const type = await createType()
+    const contact = await payload.create({
+      collection: 'contacts',
+      data: { email: `held-${unique()}@example.com` },
+      overrideAccess: true,
+    })
+
+    await payload.create({
+      collection: 'members',
+      data: { contact: contact.id, membership: type.id },
+      overrideAccess: true,
+    })
+
+    await expect(
+      payload.delete({ id: type.id, collection: 'memberships', overrideAccess: true }),
+    ).rejects.toThrow(/can't be deleted/)
+  })
+})

@@ -15,6 +15,7 @@ A comprehensive email advocacy and contact management plugin for [Payload CMS](h
 - Petitions with signature goals
 - Letter campaigns that email a contact's letter to a named target, with an editable body
 - Donations that take one-off payments and monthly or yearly subscriptions through Stripe, with a transactions ledger
+- Memberships given by forms, petitions, letters and donations, or added by users
 - Background task processing for scalable email delivery
 - Webhook integration for delivery status tracking (delivered, bounced, opened, clicked)
 - Secure unsubscribe tokens with HMAC-SHA256 signing
@@ -133,7 +134,7 @@ stripe listen \
 ```
 
 When a payment is recorded, the plugin creates or updates the contact, writes a transaction, and
-applies the donation's tags and autoresponse. Refunds and cancellations are made in the Stripe
+applies the donation's tags, membership and autoresponse. Refunds and cancellations are made in the Stripe
 Dashboard; donors can't cancel a subscription themselves.
 
 ### The donation form
@@ -186,6 +187,35 @@ function DonateForm() {
 `donate` calls `POST /api/donations.createPayment` and confirms the payment on the page. Pass the
 published donation document as `donation`. `dev/app/(app)/_components/DonateForm.tsx` is a full
 example.
+
+## Memberships
+
+Create a membership, such as "Member", then pick it in the **Give membership** field on the Settings
+tab of a form, petition, letter or donation. Contacts who take that action become members.
+
+Each member record links a contact to a membership, with a status (active, lapsed or cancelled), a
+start date and an end date. They're listed on the contact's **Memberships** tab and the membership's
+**Members** tab, where users can also add members by hand.
+
+- **Monthly and yearly subscriptions:** the member's status follows the subscription. It's active
+  while the subscription is paid, lapsed when Stripe gives up on a payment, and cancelled when the
+  subscription is cancelled in Stripe. Users can't edit or delete these members.
+- **Everything else**, including one-off payments: the member stays active until users change the
+  status. Reaching the end date doesn't change it.
+
+A member who lapses or is cancelled without an end date gets the current date. A contact can hold
+each membership active only once, and a membership with members can't be deleted.
+
+Memberships work without `payments`. To turn them off:
+
+```ts
+mobilizehubPlugin({
+  // ...
+  memberships: false,
+})
+```
+
+`membershipsOverrides` and `membersOverrides` customise the two collections.
 
 ## Multiple organisations
 

@@ -379,6 +379,12 @@ async function seedLetters(payload: Payload, tags: TagIds) {
 
 async function seedDonations(payload: Payload, tags: TagIds) {
   await seedIfEmpty(payload, 'donations', async () => {
+    const member = await payload.create({
+      collection: 'memberships',
+      data: { name: 'Member', description: 'Gives monthly or yearly.' },
+      overrideAccess: true,
+    })
+
     await payload.create({
       collection: 'donations',
       data: {
@@ -433,6 +439,7 @@ async function seedDonations(payload: Payload, tags: TagIds) {
         frequencies: ['monthly', 'yearly'],
         headline: 'Become a monthly donor',
         legend: 'Your details',
+        membership: member.id,
         minimumAmount: 3,
         status: 'published',
         submitButtonLabel: 'Give',
