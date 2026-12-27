@@ -40,9 +40,6 @@ export const createContactFieldsConfig = (): Field => {
   return {
     name: 'contactFields',
     type: 'blocks',
-    admin: {
-      description: 'Configure the fields to be included in the contact form.',
-    },
     blocks: CONTACT_FIELD_DEFINITIONS.map((def) => ({
       slug: def.name,
       fields: [

@@ -52,6 +52,23 @@ export const generateContactsCollection = (
       hasMany: true,
       relationTo: slugs.tags,
     },
+    ...(contactsConfig.payments
+      ? [
+          {
+            name: 'stripeCustomerId',
+            type: 'text',
+            // Only the plugin sets it, from Stripe.
+            access: { create: () => false, update: () => false },
+            admin: {
+              condition: (data) => Boolean(data?.stripeCustomerId),
+              position: 'sidebar',
+              readOnly: true,
+            },
+            index: true,
+            label: 'Stripe customer',
+          } satisfies Field,
+        ]
+      : []),
     {
       type: 'tabs',
       tabs: [
@@ -123,9 +140,6 @@ export const generateContactsCollection = (
             {
               name: 'formSubmissions',
               type: 'join',
-              admin: {
-                description: 'Forms this contact has submitted.',
-              },
               collection: slugs.formSubmissions,
               label: 'Form submissions',
               on: 'contact',
@@ -135,9 +149,6 @@ export const generateContactsCollection = (
                   {
                     name: 'petitionSignatures',
                     type: 'join',
-                    admin: {
-                      description: 'Petitions this contact has signed.',
-                    },
                     collection: slugs.petitionSignatures,
                     label: 'Petition signatures',
                     on: 'contact',
@@ -149,9 +160,6 @@ export const generateContactsCollection = (
                   {
                     name: 'letterSubmissions',
                     type: 'join',
-                    admin: {
-                      description: 'Letters this contact has sent.',
-                    },
                     collection: slugs.letterSubmissions,
                     label: 'Letter submissions',
                     on: 'contact',
@@ -165,15 +173,6 @@ export const generateContactsCollection = (
           ? [
               {
                 fields: [
-                  {
-                    name: 'stripeCustomerId',
-                    type: 'text',
-                    // Only the plugin sets it, from Stripe.
-                    access: { create: () => false, update: () => false },
-                    admin: { readOnly: true },
-                    index: true,
-                    label: 'Stripe customer',
-                  } satisfies Field,
                   {
                     name: 'transactions',
                     type: 'join',

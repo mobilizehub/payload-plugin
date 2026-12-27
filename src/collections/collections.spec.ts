@@ -319,24 +319,22 @@ describe('broadcasts layout', () => {
     expect(name && 'required' in name && name.required).toBe(true)
   })
 
-  it('puts status, sender and audience in the sidebar', () => {
-    for (const name of [
-      'status',
-      'scheduledAt',
-      'sentAt',
+  it('puts status and dates in the sidebar', () => {
+    for (const name of ['status', 'scheduledAt', 'sentAt']) {
+      expect(position(name)).toBe('sidebar')
+    }
+  })
+
+  it('shows Content, Settings, Preview and Metrics tabs, with sender and recipients in Settings', () => {
+    expect(tabs.map((tab) => tab.label)).toEqual(['Content', 'Settings', 'Preview', 'Metrics'])
+    expect(named(tabs[0]?.fields ?? [])).toEqual(['subject', 'previewText', 'content'])
+    expect(named(tabs[1]?.fields ?? [])).toEqual([
       'fromName',
       'fromAddress',
       'replyTo',
       'to',
       'tags',
-    ]) {
-      expect(position(name)).toBe('sidebar')
-    }
-  })
-
-  it('shows Content, Preview and Metrics tabs, with the email in Content', () => {
-    expect(tabs.map((tab) => tab.label)).toEqual(['Content', 'Preview', 'Metrics'])
-    expect(named(tabs[0]?.fields ?? [])).toEqual(['subject', 'previewText', 'content'])
+    ])
   })
 })
 

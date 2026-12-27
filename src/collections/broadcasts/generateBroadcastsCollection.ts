@@ -15,8 +15,8 @@ const draftsOnly: Access = ({ req }) => (req.user ? { status: { equals: 'draft' 
 export const generateBroadcastsCollection = (broadcastsConfig: MobilizehubPluginConfig) => {
   /**
    * Same layout as the plugin's content collections: `name` at the top of the
-   * sidebar, followed by the status, who it's from and who it goes to. The
-   * email itself fills the main area.
+   * sidebar, followed by the status and dates. The email is in the Content tab,
+   * and who it's from and who it goes to are in the Settings tab.
    */
   const defaultFields: Field[] = [
     {
@@ -51,7 +51,6 @@ export const generateBroadcastsCollection = (broadcastsConfig: MobilizehubPlugin
       admin: {
         condition: (data) => Boolean(data?.scheduledAt),
         date: { pickerAppearance: 'dayAndTime' },
-        description: 'When the broadcast will start sending.',
         position: 'sidebar',
         readOnly: true,
       },
@@ -63,74 +62,10 @@ export const generateBroadcastsCollection = (broadcastsConfig: MobilizehubPlugin
       admin: {
         condition: (data) => Boolean(data?.sentAt),
         date: { pickerAppearance: 'dayAndTime' },
-        description: 'When every email has been queued.',
         position: 'sidebar',
         readOnly: true,
       },
       label: 'Sent at',
-    },
-    {
-      name: 'fromName',
-      type: 'text',
-      admin: {
-        position: 'sidebar',
-      },
-      defaultValue: ({ req }) => broadcastsConfig.email(req).defaultFromName || '',
-      label: 'From name',
-      required: true,
-    },
-    {
-      name: 'fromAddress',
-      type: 'text',
-      admin: {
-        description: 'The from address is set in the email configuration.',
-        position: 'sidebar',
-        readOnly: true,
-      },
-      defaultValue: ({ req }) => broadcastsConfig.email(req).defaultFromAddress || '',
-      label: 'From address',
-      required: true,
-    },
-    {
-      name: 'replyTo',
-      type: 'text',
-      admin: {
-        position: 'sidebar',
-      },
-      label: 'Reply to',
-    },
-    {
-      name: 'to',
-      type: 'radio',
-      admin: {
-        description: 'Choose how to segment the recipients of this broadcast.',
-        layout: 'horizontal',
-        position: 'sidebar',
-      },
-      defaultValue: 'all',
-      options: [
-        {
-          label: 'All',
-          value: 'all',
-        },
-        {
-          label: 'By tags',
-          value: 'tags',
-        },
-      ],
-    },
-    {
-      name: 'tags',
-      type: 'relationship',
-      admin: {
-        condition: (_, siblingData) => siblingData?.to === 'tags',
-        description:
-          'Select one or more tags to send this broadcast to contacts with any of the selected tags who have opted in to receive emails.',
-        position: 'sidebar',
-      },
-      hasMany: true,
-      minRows: 1,
-      relationTo: getCollectionSlugs(broadcastsConfig).tags,
     },
     {
       type: 'tabs',
@@ -154,6 +89,63 @@ export const generateBroadcastsCollection = (broadcastsConfig: MobilizehubPlugin
             },
           ],
           label: 'Content',
+        },
+        {
+          fields: [
+            {
+              name: 'fromName',
+              type: 'text',
+              defaultValue: ({ req }) => broadcastsConfig.email(req).defaultFromName || '',
+              label: 'From name',
+              required: true,
+            },
+            {
+              name: 'fromAddress',
+              type: 'text',
+              admin: {
+                readOnly: true,
+              },
+              defaultValue: ({ req }) => broadcastsConfig.email(req).defaultFromAddress || '',
+              label: 'From address',
+              required: true,
+            },
+            {
+              name: 'replyTo',
+              type: 'text',
+              label: 'Reply to',
+            },
+            {
+              name: 'to',
+              type: 'radio',
+              admin: {
+                layout: 'horizontal',
+              },
+              defaultValue: 'all',
+              label: 'Recipients',
+              options: [
+                {
+                  label: 'All opted-in contacts',
+                  value: 'all',
+                },
+                {
+                  label: 'Opted-in contacts by tag',
+                  value: 'tags',
+                },
+              ],
+            },
+            {
+              name: 'tags',
+              type: 'relationship',
+              admin: {
+                condition: (_, siblingData) => siblingData?.to === 'tags',
+              },
+              hasMany: true,
+              label: 'With any of these tags',
+              minRows: 1,
+              relationTo: getCollectionSlugs(broadcastsConfig).tags,
+            },
+          ],
+          label: 'Settings',
         },
         {
           fields: [
@@ -222,9 +214,6 @@ export const generateBroadcastsCollection = (broadcastsConfig: MobilizehubPlugin
           // text, so it holds a numeric or UUID contact ID
           name: 'lastProcessedContactId',
           type: 'text',
-          admin: {
-            description: 'Used for cursor-based pagination during batch processing',
-          },
         },
       ],
     },

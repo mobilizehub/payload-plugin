@@ -14,10 +14,6 @@ export type CreateSubmissionsCollectionOptions = {
    * afterChange hooks that run before the autoresponse, such as delivering a letter.
    */
   afterChange?: CollectionAfterChangeHook[]
-  /**
-   * The `data` field's admin description.
-   */
-  dataDescription?: string
   defaultColumns?: string[]
   /**
    * Fields unique to this action's submissions, placed between the sidebar
@@ -43,7 +39,6 @@ export type CreateSubmissionsCollectionOptions = {
 export const createSubmissionsCollection = ({
   action,
   afterChange = [],
-  dataDescription,
   defaultColumns,
   extraFields = [],
   fieldsAfterData = [],
@@ -84,7 +79,7 @@ export const createSubmissionsCollection = ({
     {
       name: 'data',
       type: 'json',
-      ...(dataDescription ? { admin: { description: dataDescription } } : { label: 'Data' }),
+      label: 'Data',
     },
     ...fieldsAfterData,
   ]

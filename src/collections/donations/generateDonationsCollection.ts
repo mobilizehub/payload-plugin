@@ -44,30 +44,9 @@ const checkAmount = (
 }
 
 /**
- * The fields that set a donation's currency and amounts.
+ * The fields that set a donation's currency, amounts and frequencies.
  */
 export const createDonationFields = (payments: PaymentsConfig): Field[] => [
-  {
-    name: 'currency',
-    type: 'select',
-    defaultValue: payments.defaultCurrency ?? payments.currencies[0]?.code,
-    options: payments.currencies.map(({ code }) => code),
-    required: true,
-  },
-  {
-    // The currency's decimals from the plugin config, so the site's form
-    // converts amounts the same way the server does.
-    name: 'currencyDecimals',
-    type: 'number',
-    admin: { hidden: true },
-    hooks: {
-      afterRead: [
-        ({ siblingData }) =>
-          payments.currencies.find(({ code }) => code === siblingData?.currency)?.decimals,
-      ],
-    },
-    virtual: true,
-  },
   {
     name: 'amounts',
     type: 'array',
@@ -81,7 +60,7 @@ export const createDonationFields = (payments: PaymentsConfig): Field[] => [
           checkAmount(value, data, payments),
       },
     ],
-    label: 'Suggested amounts',
+    label: 'Amounts',
     labels: { plural: 'Amounts', singular: 'Amount' },
     validate: (value: unknown, { data }: { data: DonationData }) =>
       data?.allowCustomAmount === false && !(Array.isArray(value) && value.length)
@@ -126,6 +105,27 @@ export const createDonationFields = (payments: PaymentsConfig): Field[] => [
     label: 'Allow a custom amount',
   },
   {
+    name: 'currency',
+    type: 'select',
+    defaultValue: payments.defaultCurrency ?? payments.currencies[0]?.code,
+    options: payments.currencies.map(({ code }) => code),
+    required: true,
+  },
+  {
+    // The currency's decimals from the plugin config, so the site's form
+    // converts amounts the same way the server does.
+    name: 'currencyDecimals',
+    type: 'number',
+    admin: { hidden: true },
+    hooks: {
+      afterRead: [
+        ({ siblingData }) =>
+          payments.currencies.find(({ code }) => code === siblingData?.currency)?.decimals,
+      ],
+    },
+    virtual: true,
+  },
+  {
     type: 'row',
     fields: [
       {
@@ -149,31 +149,31 @@ export const createDonationFields = (payments: PaymentsConfig): Field[] => [
       },
     ],
   },
-  {
-    // Created the first time someone gives monthly or yearly, so the Stripe
-    // Dashboard groups the page's regular payments.
-    name: 'stripeProductId',
-    type: 'text',
-    access: { create: () => false, update: () => false },
-    admin: {
-      condition: (data) => Boolean(data?.stripeProductId),
-      position: 'sidebar',
-      readOnly: true,
-    },
-    label: 'Stripe product',
-  },
 ]
+
+const stripeProductField: Field = {
+  // Created the first time someone gives monthly or yearly, so the Stripe
+  // Dashboard groups the page's regular payments.
+  name: 'stripeProductId',
+  type: 'text',
+  access: { create: () => false, update: () => false },
+  admin: {
+    condition: (data) => Boolean(data?.stripeProductId),
+    readOnly: true,
+  },
+  label: 'Stripe product',
+}
 
 export const generateDonationsCollection = (
   pluginConfig: { payments: PaymentsConfig } & MobilizehubPluginConfig,
 ) =>
   createActionCollection({
     action: getActionDefinitions(pluginConfig).donations,
-    actionPhrase: 'donate',
     autoresponseRecipient: 'contact',
-    contentFields: createDonationFields(pluginConfig.payments),
     overrides: pluginConfig.donationsOverrides,
     pluginConfig,
+    settingsFields: createDonationFields(pluginConfig.payments),
+    sidebarFields: [stripeProductField],
     submissionsField: 'transactions',
     submissionsLabel: 'Transactions',
     submitButtonLabel: 'Donate',
