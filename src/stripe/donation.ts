@@ -1,22 +1,22 @@
 import type { PaymentIntent, Stripe, StripeElements } from '@stripe/stripe-js'
 
 import type { Frequency } from '../payments/frequencies.js'
-import type { CreatedDonation, DonationArgs } from '../react/donate.js'
+import type { CreatedPayment, PaymentArgs } from '../react/donate.js'
 
 import { toMinorUnits } from '../helpers/currency.js'
-import { createDonation } from '../react/donate.js'
+import { createPayment } from '../react/donate.js'
 
 /**
- * The fields of a fundraiser the provider reads. A fundraiser document from
+ * The fields of a donation the provider reads. A donation document from
  * the Local or REST API fits as it is.
  */
-export type FundraiserDetails = {
+export type DonationDetails = {
   allowCustomAmount?: boolean | null
   amounts?: { amount: number }[] | null
   confirmationType?: 'message' | 'redirect' | null
   currency: string
   /**
-   * The currency's decimals from the plugin config. Fundraiser documents
+   * The currency's decimals from the plugin config. Donation documents
    * include it.
    */
   currencyDecimals?: null | number
@@ -32,37 +32,37 @@ export type FundraiserDetails = {
   url?: null | string
 }
 
-export type DonationStatus = 'failed' | 'idle' | 'processing' | 'submitting' | 'succeeded'
+export type PaymentStatus = 'failed' | 'idle' | 'processing' | 'submitting' | 'succeeded'
 
 /**
- * The fundraiser's currency, with the decimals the server converts amounts
+ * The donation's currency, with the decimals the server converts amounts
  * with.
  */
-export const currencyOf = (fundraiser: FundraiserDetails): { code: string; decimals: number } => ({
-  code: fundraiser.currency,
-  decimals: fundraiser.currencyDecimals ?? 2,
+export const currencyOf = (donation: DonationDetails): { code: string; decimals: number } => ({
+  code: donation.currency,
+  decimals: donation.currencyDecimals ?? 2,
 })
 
 /**
- * The amount to start with: the fundraiser's default, otherwise its first
+ * The amount to start with: the donation's default, otherwise its first
  * suggested amount.
  */
-export const initialAmount = (fundraiser: FundraiserDetails): number | undefined =>
-  fundraiser.defaultAmount ?? fundraiser.amounts?.[0]?.amount ?? undefined
+export const initialAmount = (donation: DonationDetails): number | undefined =>
+  donation.defaultAmount ?? donation.amounts?.[0]?.amount ?? undefined
 
 /**
- * The frequency to start with: the fundraiser's default, otherwise its first.
+ * The frequency to start with: the donation's default, otherwise its first.
  */
-export const initialFrequency = (fundraiser: FundraiserDetails): Frequency =>
-  fundraiser.defaultFrequency ?? fundraiser.frequencies?.[0] ?? 'one-off'
+export const initialFrequency = (donation: DonationDetails): Frequency =>
+  donation.defaultFrequency ?? donation.frequencies?.[0] ?? 'one-off'
 
 /**
  * The amount for Elements, in the currency's smallest unit. Elements rejects
  * 0, and until the contact pays the amount only decides which payment
  * methods are shown.
  */
-export const elementsAmount = (fundraiser: FundraiserDetails, amount: number | undefined): number =>
-  Math.max(1, toMinorUnits(amount ?? 0, currencyOf(fundraiser).decimals))
+export const elementsAmount = (donation: DonationDetails, amount: number | undefined): number =>
+  Math.max(1, toMinorUnits(amount ?? 0, currencyOf(donation).decimals))
 
 /**
  * The query parameters Stripe adds when it returns the contact to the page.
@@ -97,20 +97,20 @@ export function pageWithoutReturnParams(href: string): string {
 }
 
 export type PaymentOutcome =
-  | { donation: CreatedDonation; ok: true; status: PaymentIntent.Status }
+  | { message: string; ok: false; payment?: CreatedPayment }
   /**
-   * `donation` is set when Stripe declined the payment: confirm it again to
+   * `payment` is set when Stripe declined the payment: confirm it again to
    * retry the same PaymentIntent.
    */
-  | { donation?: CreatedDonation; message: string; ok: false }
+  | { ok: true; payment: CreatedPayment; status: PaymentIntent.Status }
 
 /**
- * Pays a donation with Stripe's "collect payment details before creating an
- * Intent" flow: checks the Payment Element's fields, starts the donation
+ * Pays with Stripe's "collect payment details before creating an
+ * Intent" flow: checks the Payment Element's fields, starts the payment
  * (unless retrying `previous`), and confirms it on the page. Stripe only
  * leaves the page when the payment method needs it, such as 3-D Secure.
  */
-export async function payDonation({
+export async function pay({
   elements,
   previous,
   returnUrl,
@@ -118,26 +118,26 @@ export async function payDonation({
   ...args
 }: {
   elements: StripeElements
-  previous?: CreatedDonation
+  previous?: CreatedPayment
   returnUrl: string
   stripe: Stripe
-} & DonationArgs): Promise<PaymentOutcome> {
+} & PaymentArgs): Promise<PaymentOutcome> {
   const { error: detailsError } = await elements.submit()
 
   if (detailsError) {
     return { message: detailsError.message || 'Check your payment details', ok: false }
   }
 
-  const donation = previous ?? (await createDonation(args))
+  const payment = previous ?? (await createPayment(args))
 
   const { error, paymentIntent } = await stripe.confirmPayment({
-    clientSecret: donation.clientSecret,
+    clientSecret: payment.clientSecret,
     confirmParams: { return_url: returnUrl },
     elements,
     redirect: 'if_required',
   })
 
   return error
-    ? { donation, message: error.message || 'Your payment could not be completed', ok: false }
-    : { donation, ok: true, status: paymentIntent.status }
+    ? { message: error.message || 'Your payment could not be completed', ok: false, payment }
+    : { ok: true, payment, status: paymentIntent.status }
 }

@@ -10,10 +10,10 @@ export type CollectionSlugOverrides = Partial<
     MobilizehubPluginConfig,
     | 'broadcastsOverrides'
     | 'contactsOverrides'
+    | 'donationsOverrides'
     | 'emailsOverrides'
     | 'formsOverrides'
     | 'formSubmissionsOverrides'
-    | 'fundraisersOverrides'
     | 'lettersOverrides'
     | 'letterSubmissionsOverrides'
     | 'petitionSignaturesOverrides'
@@ -26,11 +26,11 @@ export type CollectionSlugOverrides = Partial<
 export type CollectionSlugs = {
   broadcasts: CollectionSlug
   contacts: CollectionSlug
+  donations: CollectionSlug
   emails: CollectionSlug
   emailUnsubscribeTokens: CollectionSlug
   forms: CollectionSlug
   formSubmissions: CollectionSlug
-  fundraisers: CollectionSlug
   letters: CollectionSlug
   letterSubmissions: CollectionSlug
   petitions: CollectionSlug
@@ -50,8 +50,8 @@ export function getCollectionSlugs(config: CollectionSlugOverrides): CollectionS
   return {
     broadcasts: config.broadcastsOverrides?.slug || 'broadcasts',
     contacts: config.contactsOverrides?.slug || 'contacts',
+    donations: config.donationsOverrides?.slug || 'donations',
     emails: config.emailsOverrides?.slug || 'emails',
-    fundraisers: config.fundraisersOverrides?.slug || 'fundraisers',
     // Internal to the plugin, so there's no override for it.
     emailUnsubscribeTokens: 'emailUnsubscribeTokens',
     forms: config.formsOverrides?.slug || 'forms',

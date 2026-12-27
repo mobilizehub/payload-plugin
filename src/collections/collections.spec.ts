@@ -15,9 +15,9 @@ import { getCollectionSlugs } from '../utils/collection-slugs.js'
 import { generateUnsubscribeToken } from '../utils/unsubscribe-token.js'
 import { generateBroadcastsCollection } from './broadcasts/generateBroadcastsCollection.js'
 import { generateContactsCollection } from './contacts/generateContactsCollection.js'
+import { generateDonationsCollection } from './donations/generateDonationsCollection.js'
 import { generateEmailsCollection } from './emails/generateEmailsCollection.js'
 import { generateFormSubmissionsCollection } from './form-submissions/generateFormSubmissionsCollection.js'
-import { generateFundraisersCollection } from './fundraisers/generateFundraisersCollection.js'
 import { generateTagsCollection } from './tags/generateTagsCollection.js'
 import { generateTransactionsCollection } from './transactions/generateTransactionsCollection.js'
 
@@ -35,11 +35,11 @@ const email = {
 const renamed = {
   broadcastsOverrides: { slug: 'mh-broadcasts' },
   contactsOverrides: { slug: 'mh-contacts' },
+  donationsOverrides: { slug: 'mh-donations' },
   email: () => email,
   emailsOverrides: { slug: 'mh-emails' },
   formsOverrides: { slug: 'mh-forms' },
   formSubmissionsOverrides: { slug: 'mh-form-submissions' },
-  fundraisersOverrides: { slug: 'mh-fundraisers' },
   lettersOverrides: { slug: 'mh-letters' },
   letterSubmissionsOverrides: { slug: 'mh-letter-submissions' },
   payments: {
@@ -145,7 +145,7 @@ describe('collection config', () => {
   })
 })
 
-describe('fundraisers', () => {
+describe('donations', () => {
   const payments = {
     currencies: [
       { code: 'NZD', decimals: 2 },
@@ -153,7 +153,7 @@ describe('fundraisers', () => {
     ],
     stripe: { secretKey: 'sk_test_123' },
   }
-  const collection = generateFundraisersCollection({ email: () => email, payments })
+  const collection = generateDonationsCollection({ email: () => email, payments })
 
   const find = (fields: Field[], name: string): Field | undefined => {
     for (const f of fields) {
@@ -217,7 +217,7 @@ describe('fundraisers', () => {
     )
   })
 
-  it('is added with payments, unless fundraisers are turned off', async () => {
+  it('is added with payments, unless donations are turned off', async () => {
     const slugsFor = async (options: Record<string, unknown>) =>
       (
         await buildConfig({
@@ -229,10 +229,10 @@ describe('fundraisers', () => {
         })
       ).collections.map((c) => c.slug)
 
-    expect(await slugsFor({})).not.toContain('fundraisers')
-    expect(await slugsFor({ payments })).toContain('fundraisers')
-    expect(await slugsFor({ payments: { ...payments, fundraisers: false } })).not.toContain(
-      'fundraisers',
+    expect(await slugsFor({})).not.toContain('donations')
+    expect(await slugsFor({ payments })).toContain('donations')
+    expect(await slugsFor({ payments: { ...payments, donations: false } })).not.toContain(
+      'donations',
     )
   })
 })
@@ -287,13 +287,15 @@ describe('transactions', () => {
         .find((c) => c.slug === 'contacts')
         ?.fields.find((f): f is TabsField => f.type === 'tabs')
         ?.tabs.map((t) => t.label)
+    const slugsOf = (config: Awaited<ReturnType<typeof build>>) =>
+      config.collections.map((c) => c.slug)
 
     const off = await build({ email: () => email })
     const on = await build({ email: () => email, payments })
 
-    expect(off.collections.map((c) => c.slug)).not.toContain('transactions')
+    expect(slugsOf(off)).not.toContain('transactions')
     expect(tabsOf(off)).not.toContain('Transactions')
-    expect(on.collections.map((c) => c.slug)).toContain('transactions')
+    expect(slugsOf(on)).toContain('transactions')
     expect(tabsOf(on)).toContain('Transactions')
   })
 })

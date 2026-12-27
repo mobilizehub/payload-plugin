@@ -2,7 +2,7 @@ import type { CollectionSlug } from 'payload'
 
 import type { MobilizehubPluginConfig } from '../types/index.js'
 
-import { fundraisersEnabled } from '../payments/config.js'
+import { donationsEnabled } from '../payments/config.js'
 import { getCollectionSlugs } from '../utils/collection-slugs.js'
 
 /**
@@ -25,7 +25,7 @@ export const tenantCollectionSlugs = (pluginConfig: MobilizehubPluginConfig): Co
     ...(pluginConfig.petitions !== false ? [slugs.petitions, slugs.petitionSignatures] : []),
     ...(pluginConfig.letters !== false ? [slugs.letters, slugs.letterSubmissions] : []),
     ...(pluginConfig.payments ? [slugs.transactions] : []),
-    ...(fundraisersEnabled(pluginConfig) ? [slugs.fundraisers] : []),
+    ...(donationsEnabled(pluginConfig) ? [slugs.donations] : []),
   ]
 }
 

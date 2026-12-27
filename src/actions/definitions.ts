@@ -36,11 +36,11 @@ export type ActionDefinition = {
   submissionsSlug: CollectionSlug
 }
 
-export type ActionKey = 'forms' | 'fundraisers' | 'letters' | 'petitions'
+export type ActionKey = 'donations' | 'forms' | 'letters' | 'petitions'
 
 export type ActionDefinitions = {
+  donations: ActionDefinition
   forms: ActionDefinition
-  fundraisers: ActionDefinition
   letters: ActionDefinition
   petitions: ActionDefinition
 }
@@ -49,6 +49,14 @@ export const getActionDefinitions = (pluginConfig: MobilizehubPluginConfig): Act
   const slugs = getCollectionSlugs(pluginConfig)
 
   return {
+    donations: {
+      collectionSlug: slugs.donations,
+      key: 'donations',
+      noun: 'donation',
+      relationField: 'donation',
+      submissionNoun: 'payment',
+      submissionsSlug: slugs.transactions,
+    },
     forms: {
       collectionSlug: slugs.forms,
       key: 'forms',
@@ -56,14 +64,6 @@ export const getActionDefinitions = (pluginConfig: MobilizehubPluginConfig): Act
       relationField: 'form',
       submissionNoun: 'form submission',
       submissionsSlug: slugs.formSubmissions,
-    },
-    fundraisers: {
-      collectionSlug: slugs.fundraisers,
-      key: 'fundraisers',
-      noun: 'fundraiser',
-      relationField: 'fundraiser',
-      submissionNoun: 'donation',
-      submissionsSlug: slugs.transactions,
     },
     letters: {
       collectionSlug: slugs.letters,

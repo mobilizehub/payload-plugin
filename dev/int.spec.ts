@@ -1265,7 +1265,7 @@ describe('Stripe webhook', () => {
   it('fails, so Stripe redelivers, when recording the payment throws', async () => {
     const event = stripeEvent('payment_intent.succeeded', {
       id: 'pi_test_webhook_fails',
-      metadata: { mobilizehub_fundraiser: '1' },
+      metadata: { mobilizehub_donation: '1' },
       object: 'payment_intent',
     })
     const find = vi.spyOn(payload, 'find').mockRejectedValueOnce(new Error('boom'))
@@ -1286,10 +1286,10 @@ describe('Stripe webhook', () => {
   })
 })
 
-describe('fundraisers', () => {
-  const fundraiser = (suffix: string, extra: Record<string, unknown> = {}) =>
+describe('donations', () => {
+  const donation = (suffix: string, extra: Record<string, unknown> = {}) =>
     payload.create({
-      collection: 'fundraisers',
+      collection: 'donations',
       data: {
         name: `Fund the campaign ${suffix}`,
         slug: `fund-the-campaign-${suffix}`,
@@ -1303,64 +1303,64 @@ describe('fundraisers', () => {
       overrideAccess: true,
     })
 
-  it('can be published, and lists the donations made to it', async () => {
+  it('can be published, and lists the payments made to it', async () => {
     const suffix = `${Date.now()}`
-    const page = await fundraiser(suffix)
+    const page = await donation(suffix)
 
     expect(page).toMatchObject({ allowCustomAmount: true, minimumAmount: 1, status: 'published' })
 
     const transaction = await payload.create({
       collection: 'transactions',
-      data: { amount: 2500, currency: 'NZD', fundraiser: page.id },
+      data: { amount: 2500, currency: 'NZD', donation: page.id },
       overrideAccess: true,
     })
 
-    const withDonations = await payload.findByID({
+    const withTransactions = await payload.findByID({
       id: page.id,
-      collection: 'fundraisers',
+      collection: 'donations',
       overrideAccess: true,
     })
 
     expect(
-      withDonations.donations?.docs?.map((t) => (typeof t === 'object' ? t.id : t)),
+      withTransactions.transactions?.docs?.map((t) => (typeof t === 'object' ? t.id : t)),
     ).toEqual([transaction.id])
   })
 
   it('refuses a default amount below the minimum', async () => {
     await expect(
-      fundraiser(`${Date.now()}-low`, { defaultAmount: 2, minimumAmount: 5 }),
+      donation(`${Date.now()}-low`, { defaultAmount: 2, minimumAmount: 5 }),
     ).rejects.toThrow(/Default amount/)
   })
 })
 
-describe('starting a donation', () => {
-  const donationEndpoint = () => {
+describe('starting a payment', () => {
+  const paymentEndpoint = () => {
     const endpoint = config.endpoints.find(
-      (e) => e.path === '/fundraisers.createDonation' && e.method === 'post',
+      (e) => e.path === '/donations.createPayment' && e.method === 'post',
     )
 
     if (!endpoint) {
-      throw new Error('Donation endpoint is not registered')
+      throw new Error('Payment endpoint is not registered')
     }
 
     return endpoint.handler
   }
 
   const start = async (body: unknown) =>
-    donationEndpoint()(
+    paymentEndpoint()(
       await createPayloadRequest({
         payload,
         req: {
           json: () => Promise.resolve(body),
-          url: 'http://localhost:3000/api/fundraisers.createDonation',
+          url: 'http://localhost:3000/api/donations.createPayment',
         },
         user: null,
       }),
     )
 
-  const fundraiser = (extra: Record<string, unknown> = {}) =>
+  const donation = (extra: Record<string, unknown> = {}) =>
     payload.create({
-      collection: 'fundraisers',
+      collection: 'donations',
       data: {
         name: `Give ${Date.now()}`,
         slug: `give-${Date.now()}-${Math.random().toString(36).slice(2)}`,
@@ -1409,13 +1409,13 @@ describe('starting a donation', () => {
 
   const data = { email: 'giver@example.com', firstName: 'Gia', role: 'admin' }
 
-  it('starts a PaymentIntent carrying the fundraiser and contact, and saves nothing', async () => {
-    const page = await fundraiser()
+  it('starts a PaymentIntent carrying the donation and contact, and saves nothing', async () => {
+    const page = await donation()
     const stripe = await mockStripe()
     const transactionsBefore = await payload.count({ collection: 'transactions', overrideAccess: true })
 
     try {
-      const response = await start({ amount: 25, data, fundraiserId: page.id })
+      const response = await start({ amount: 25, data, donationId: page.id })
 
       expect(response.status).toBe(201)
       expect(await response.json()).toEqual({
@@ -1439,7 +1439,7 @@ describe('starting a donation', () => {
         metadata: {
           contact_email: 'giver@example.com',
           contact_firstName: 'Gia',
-          mobilizehub_fundraiser: String(page.id),
+          mobilizehub_donation: String(page.id),
         },
       })
 
@@ -1461,19 +1461,19 @@ describe('starting a donation', () => {
     }
   })
 
-  it('starts a monthly gift as a subscription against the page\'s one Product', async () => {
-    const page = await fundraiser({ frequencies: ['one-off', 'monthly'] })
+  it('starts a monthly subscription as a subscription against the page\'s one Product', async () => {
+    const page = await donation({ frequencies: ['one-off', 'monthly'] })
     const stripe = await mockStripe()
 
     try {
-      const response = await start({ amount: 10, data, frequency: 'monthly', fundraiserId: page.id })
+      const response = await start({ amount: 10, data, donationId: page.id, frequency: 'monthly' })
 
       expect(response.status).toBe(201)
       expect((await response.json()).data.clientSecret).toBe('pi_test_sub_secret_abc')
       expect(stripe.createIntent).not.toHaveBeenCalled()
       expect(stripe.createProduct).toHaveBeenCalledWith({
         name: page.name,
-        metadata: { mobilizehub_fundraiser: String(page.id) },
+        metadata: { mobilizehub_donation: String(page.id) },
       })
       expect(stripe.createSubscription.mock.calls[0]?.[0]).toEqual({
         customer: 'cus_test_new',
@@ -1492,41 +1492,41 @@ describe('starting a donation', () => {
         metadata: {
           contact_email: 'giver@example.com',
           contact_firstName: 'Gia',
+          mobilizehub_donation: String(page.id),
           mobilizehub_frequency: 'monthly',
-          mobilizehub_fundraiser: String(page.id),
         },
         payment_behavior: 'default_incomplete',
         payment_settings: { save_default_payment_method: 'on_subscription' },
       })
 
-      // The Product is saved on the page and reused for the next gift.
-      const saved = await payload.findByID({ id: page.id, collection: 'fundraisers', overrideAccess: true })
+      // The Product is saved on the page and reused for the next payment.
+      const saved = await payload.findByID({ id: page.id, collection: 'donations', overrideAccess: true })
       expect(saved.stripeProductId).toBe('prod_test_new')
 
-      await start({ amount: 20, data, frequency: 'monthly', fundraiserId: page.id })
+      await start({ amount: 20, data, donationId: page.id, frequency: 'monthly' })
       expect(stripe.createProduct).toHaveBeenCalledTimes(1)
     } finally {
       stripe.restore()
     }
   })
 
-  it('rejects a frequency the fundraiser does not offer', async () => {
-    const page = await fundraiser()
+  it('rejects a frequency the donation does not offer', async () => {
+    const page = await donation()
     const stripe = await mockStripe()
 
     try {
-      const response = await start({ amount: 25, data, frequency: 'yearly', fundraiserId: page.id })
+      const response = await start({ amount: 25, data, donationId: page.id, frequency: 'yearly' })
 
       expect(response.status).toBe(400)
-      expect((await response.json()).error.message).toBe("This fundraiser doesn't take yearly donations")
+      expect((await response.json()).error.message).toBe("This donation doesn't take yearly payments")
       expect(stripe.createSubscription).not.toHaveBeenCalled()
     } finally {
       stripe.restore()
     }
   })
 
-  it("reuses a known contact's Stripe customer, and returns the fundraiser's redirect", async () => {
-    const page = await fundraiser({ confirmationType: 'redirect', url: '/thank-you' })
+  it("reuses a known contact's Stripe customer, and returns the donation's redirect", async () => {
+    const page = await donation({ confirmationType: 'redirect', url: '/thank-you' })
     const known = await payload.create({
       collection: 'contacts',
       data: { email: `customer-${Date.now()}@example.com`, stripeCustomerId: 'cus_test_known' },
@@ -1538,7 +1538,7 @@ describe('starting a donation', () => {
       const response = await start({
         amount: 10,
         data: { ...data, email: known.email },
-        fundraiserId: page.id,
+        donationId: page.id,
       })
 
       expect((await response.json()).data.confirmation).toEqual({
@@ -1552,31 +1552,31 @@ describe('starting a donation', () => {
     }
   })
 
-  it('rejects disallowed amounts, missing details and unpublished fundraisers', async () => {
-    const page = await fundraiser()
-    const fixed = await fundraiser({ allowCustomAmount: false })
-    const draft = await fundraiser({ status: 'draft' })
-    const optionalEmail = await fundraiser({
+  it('rejects disallowed amounts, missing details and unpublished donations', async () => {
+    const page = await donation()
+    const fixed = await donation({ allowCustomAmount: false })
+    const draft = await donation({ status: 'draft' })
+    const optionalEmail = await donation({
       contactFields: [{ blockType: 'email', label: 'Email', required: false }],
     })
     const stripe = await mockStripe()
 
     try {
-      const tooSmall = await start({ amount: 2, data, fundraiserId: page.id })
+      const tooSmall = await start({ amount: 2, data, donationId: page.id })
       expect(tooSmall.status).toBe(400)
       expect((await tooSmall.json()).error.message).toBe('Amount must be at least 5')
 
-      const noEmail = await start({ amount: 25, data: { firstName: 'Gia' }, fundraiserId: optionalEmail.id })
+      const noEmail = await start({ amount: 25, data: { firstName: 'Gia' }, donationId: optionalEmail.id })
       expect(noEmail.status).toBe(400)
       expect((await noEmail.json()).error.message).toBe('email is required')
 
-      expect((await start({ amount: 30, data, fundraiserId: fixed.id })).status).toBe(400)
+      expect((await start({ amount: 30, data, donationId: fixed.id })).status).toBe(400)
       expect(
-        (await start({ amount: 25, data: { email: 'a@example.com' }, fundraiserId: page.id }))
+        (await start({ amount: 25, data: { email: 'a@example.com' }, donationId: page.id }))
           .status,
       ).toBe(400)
-      expect((await start({ amount: -1, data, fundraiserId: page.id })).status).toBe(400)
-      expect((await start({ amount: 25, data, fundraiserId: draft.id })).status).toBe(404)
+      expect((await start({ amount: -1, data, donationId: page.id })).status).toBe(400)
+      expect((await start({ amount: 25, data, donationId: draft.id })).status).toBe(404)
       expect(stripe.createIntent).not.toHaveBeenCalled()
     } finally {
       stripe.restore()
@@ -1584,28 +1584,28 @@ describe('starting a donation', () => {
   })
 
   it("answers 502 when Stripe won't start the payment", async () => {
-    const page = await fundraiser()
+    const page = await donation()
     const stripe = await mockStripe()
     stripe.createIntent.mockRejectedValue(new Error('Stripe is down'))
 
     try {
-      expect((await start({ amount: 25, data, fundraiserId: page.id })).status).toBe(502)
+      expect((await start({ amount: 25, data, donationId: page.id })).status).toBe(502)
     } finally {
       stripe.restore()
     }
   })
 })
 
-describe('recording a donation', () => {
+describe('recording a payment', () => {
   const webhook = () =>
     config.endpoints.find((e) => e.path === '/webhooks/stripe' && e.method === 'post')!.handler
 
   const deliver = async (event: Stripe.Event) =>
     webhook()(await signedStripeRequest(payload, event))
 
-  const fundraiser = () =>
+  const donation = () =>
     payload.create({
-      collection: 'fundraisers',
+      collection: 'donations',
       data: {
         name: `Record ${Date.now()}`,
         slug: `record-${Date.now()}-${Math.random().toString(36).slice(2)}`,
@@ -1643,13 +1643,13 @@ describe('recording a donation', () => {
     ).docs
 
   it('creates the contact and a succeeded transaction', async () => {
-    const page = await fundraiser()
+    const page = await donation()
     const email = `donor-${Date.now()}@example.com`
     const event = succeeded({
       contact_email: email,
       contact_emailOptIn: 'true',
       contact_firstName: 'Dana',
-      mobilizehub_fundraiser: String(page.id),
+      mobilizehub_donation: String(page.id),
     })
 
     expect((await deliver(event)).status).toBe(200)
@@ -1672,18 +1672,18 @@ describe('recording a donation', () => {
       amount: 2500,
       contact: contact.id,
       currency: 'NZD',
+      donation: page.id,
       frequency: 'one-off',
-      fundraiser: page.id,
       source: 'stripe',
       status: 'succeeded',
     })
   })
 
   it('records a repeated event once, even when deliveries overlap', async () => {
-    const page = await fundraiser()
+    const page = await donation()
     const event = succeeded({
       contact_email: `repeat-${Date.now()}@example.com`,
-      mobilizehub_fundraiser: String(page.id),
+      mobilizehub_donation: String(page.id),
     })
 
     const overlapping = await Promise.all([deliver(event), deliver(event)])
@@ -1695,7 +1695,7 @@ describe('recording a donation', () => {
   })
 
   it('updates an existing contact rather than adding another', async () => {
-    const page = await fundraiser()
+    const page = await donation()
     const existing = await payload.create({
       collection: 'contacts',
       data: { email: `known-${Date.now()}@example.com`, lastName: 'Kept' },
@@ -1706,7 +1706,7 @@ describe('recording a donation', () => {
       succeeded({
         contact_email: existing.email,
         contact_firstName: 'New',
-        mobilizehub_fundraiser: String(page.id),
+        mobilizehub_donation: String(page.id),
       }),
     )
 
@@ -1727,7 +1727,7 @@ describe('recording a donation', () => {
       overrideAccess: true,
     })
     const page = await payload.create({
-      collection: 'fundraisers',
+      collection: 'donations',
       data: {
         name: `Thanks ${Date.now()}`,
         slug: `thanks-${Date.now()}`,
@@ -1746,7 +1746,7 @@ describe('recording a donation', () => {
       overrideAccess: true,
     })
     const email = `thanked-${Date.now()}@example.com`
-    const event = succeeded({ contact_email: email, mobilizehub_fundraiser: String(page.id) })
+    const event = succeeded({ contact_email: email, mobilizehub_donation: String(page.id) })
     const before = sentEmails.length
     const thanked = () => sentEmails.slice(before).filter((m) => m.to === email)
 
@@ -1773,7 +1773,7 @@ describe('recording a donation', () => {
     expect(contact.tags).toEqual([tag.id])
   })
 
-  it("ignores payments a fundraiser didn't start", async () => {
+  it("ignores payments a donation didn't start", async () => {
     const event = succeeded({ order: '123' })
 
     expect((await deliver(event)).status).toBe(200)
@@ -1836,14 +1836,14 @@ describe('recording a donation', () => {
     )
   }
 
-  it("records a monthly gift's first payment with its subscription", async () => {
-    const page = await fundraiser()
+  it("records a monthly subscription's first payment with its subscription", async () => {
+    const page = await donation()
     const email = `monthly-${Date.now()}@example.com`
     const subscription = `sub_test_${Date.now()}`
     const event = invoicePaid(subscription, {
       contact_email: email,
+      mobilizehub_donation: String(page.id),
       mobilizehub_frequency: 'monthly',
-      mobilizehub_fundraiser: String(page.id),
     })
     const invoicePayments = await mockInvoicePayments()
 
@@ -1861,8 +1861,8 @@ describe('recording a donation', () => {
       expect(transaction).toMatchObject({
         amount: 1000,
         currency: 'NZD',
+        donation: { id: page.id },
         frequency: 'monthly',
-        fundraiser: { id: page.id },
         paidUntil: new Date(event.data.object.lines.data[0].period.end * 1000).toISOString(),
         status: 'succeeded',
         stripePaymentIntentId: `pi_for_${event.data.object.id}`,
@@ -1887,11 +1887,11 @@ describe('recording a donation', () => {
   })
 
   it("leaves a subscription's own PaymentIntent to its invoice", async () => {
-    const page = await fundraiser()
+    const page = await donation()
     const event = succeeded({
       contact_email: `sub-intent-${Date.now()}@example.com`,
+      mobilizehub_donation: String(page.id),
       mobilizehub_frequency: 'monthly',
-      mobilizehub_fundraiser: String(page.id),
     })
 
     expect((await deliver(event)).status).toBe(200)
@@ -1900,7 +1900,7 @@ describe('recording a donation', () => {
 
   it('records each renewal, linked to the first payment, without thanking again', async () => {
     const page = await payload.create({
-      collection: 'fundraisers',
+      collection: 'donations',
       data: {
         name: `Renew ${Date.now()}`,
         slug: `renew-${Date.now()}`,
@@ -1921,8 +1921,8 @@ describe('recording a donation', () => {
     const subscription = `sub_test_renew_${Date.now()}`
     const metadata = {
       contact_email: email,
+      mobilizehub_donation: String(page.id),
       mobilizehub_frequency: 'monthly',
-      mobilizehub_fundraiser: String(page.id),
     }
     const first = invoicePaid(subscription, metadata)
     const renewal = invoicePaid(subscription, metadata, {
@@ -1956,8 +1956,8 @@ describe('recording a donation', () => {
       expect(renewals[0]).toMatchObject({
         amount: 1000,
         contact: initial?.contact,
+        donation: page.id,
         frequency: 'monthly',
-        fundraiser: page.id,
         initialTransaction: initial?.id,
         stripePaymentIntentId: `pi_for_${renewal.data.object.id}`,
       })
@@ -1975,13 +1975,13 @@ describe('recording a donation', () => {
   })
 
   it('fails a renewal that arrives before the first payment, so Stripe sends it again', async () => {
-    const page = await fundraiser()
+    const page = await donation()
     const renewal = invoicePaid(
       `sub_test_early_${Date.now()}`,
       {
         contact_email: `early-${Date.now()}@example.com`,
+        mobilizehub_donation: String(page.id),
         mobilizehub_frequency: 'monthly',
-        mobilizehub_fundraiser: String(page.id),
       },
       { billing_reason: 'subscription_cycle' },
     )
@@ -1995,13 +1995,13 @@ describe('recording a donation', () => {
     }
   })
 
-  it('follows a recurring donation as it lapses, revives and is cancelled', async () => {
-    const page = await fundraiser()
+  it('follows a subscription as it lapses, revives and is cancelled', async () => {
+    const page = await donation()
     const subscription = `sub_test_status_${Date.now()}`
     const first = invoicePaid(subscription, {
       contact_email: `status-${Date.now()}@example.com`,
+      mobilizehub_donation: String(page.id),
       mobilizehub_frequency: 'monthly',
-      mobilizehub_fundraiser: String(page.id),
     })
     const invoicePayments = await mockInvoicePayments()
     const now = Math.floor(Date.now() / 1000)
@@ -2056,8 +2056,8 @@ describe('recording a donation', () => {
     }
   })
 
-  it('marks a recurring donation lapsed when Stripe ends it for failed payments', async () => {
-    const page = await fundraiser()
+  it('marks a subscription lapsed when Stripe ends it for failed payments', async () => {
+    const page = await donation()
     const subscription = `sub_test_failed_${Date.now()}`
     const invoicePayments = await mockInvoicePayments()
 
@@ -2065,8 +2065,8 @@ describe('recording a donation', () => {
       await deliver(
         invoicePaid(subscription, {
           contact_email: `failed-${Date.now()}@example.com`,
+          mobilizehub_donation: String(page.id),
           mobilizehub_frequency: 'yearly',
-          mobilizehub_fundraiser: String(page.id),
         }),
       )
       await deliver(
@@ -2098,10 +2098,10 @@ describe('recording a donation', () => {
   })
 
   it('records partial and full refunds, and ignores repeated or late events', async () => {
-    const page = await fundraiser()
+    const page = await donation()
     const payment = succeeded({
       contact_email: `refund-${Date.now()}@example.com`,
-      mobilizehub_fundraiser: String(page.id),
+      mobilizehub_donation: String(page.id),
     })
     const id = payment.data.object.id
     const partial = refunded(id, 1000)
@@ -2128,10 +2128,10 @@ describe('recording a donation', () => {
   })
 
   it('records the payment first when its refund arrives before it', async () => {
-    const page = await fundraiser()
+    const page = await donation()
     const payment = succeeded({
       contact_email: `early-refund-${Date.now()}@example.com`,
-      mobilizehub_fundraiser: String(page.id),
+      mobilizehub_donation: String(page.id),
     })
     const retrieve = await retrievePaymentIntent(payment.data.object)
 
@@ -2145,7 +2145,7 @@ describe('recording a donation', () => {
     }
   })
 
-  it("ignores refunds of payments a fundraiser didn't start", async () => {
+  it("ignores refunds of payments a donation didn't start", async () => {
     const payment = succeeded({})
     const retrieve = await retrievePaymentIntent(payment.data.object)
 

@@ -4,7 +4,7 @@ import type Stripe from 'stripe'
 import type { PaymentsPluginConfig } from './config.js'
 
 import { getCollectionSlugs } from '../utils/collection-slugs.js'
-import { recordDonationPayment } from './recordPayment.js'
+import { recordOneOffPayment } from './recordPayment.js'
 import { getStripe } from './stripe/client.js'
 
 export type RecordRefundResult =
@@ -27,7 +27,7 @@ type Transaction = {
  *
  * Stripe doesn't promise to send events in order. If the refund arrives
  * before the payment is recorded, the payment is recorded first. Refunds of
- * payments a fundraiser didn't start are ignored.
+ * payments a donation didn't start are ignored.
  */
 export async function recordRefund(
   pluginConfig: PaymentsPluginConfig,
@@ -60,7 +60,7 @@ export async function recordRefund(
 
   if (!transaction) {
     const stripe = await getStripe(pluginConfig.payments)
-    const payment = await recordDonationPayment(
+    const payment = await recordOneOffPayment(
       pluginConfig,
       req,
       await stripe.paymentIntents.retrieve(paymentIntentId),

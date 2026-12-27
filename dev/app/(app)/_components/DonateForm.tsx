@@ -2,19 +2,19 @@
 
 import { PaymentElement } from '@stripe/react-stripe-js'
 import { loadStripe } from '@stripe/stripe-js'
-import { type FundraiserDetails, FundraiserProvider, useFundraiser } from 'payload-plugin/stripe'
+import { type DonationDetails, DonationProvider, useDonation } from 'payload-plugin/stripe'
 import React, { useState } from 'react'
 
 import { type ContactField, ContactFields, fullWidth } from './ContactFields.js'
 
 type Props = {
   /**
-   * The fundraiser's confirmation, rendered on the server, shown once the
+   * The donation's confirmation, rendered on the server, shown once the
    * payment succeeds.
    */
   confirmation: React.ReactNode
   contactFields: ContactField[]
-  fundraiser: FundraiserDetails
+  donation: DonationDetails
   legend?: null | string
   submitButtonLabel?: null | string
 }
@@ -33,15 +33,15 @@ const paymentElementOptions = { wallets: { link: 'never' } } as const
  * Lets the contact pick an amount, fill in their details and pay on the
  * page with the Payment Element.
  */
-export function DonateForm({ fundraiser, ...props }: Props) {
+export function DonateForm({ donation, ...props }: Props) {
   if (!stripePromise) {
     return <p role="alert">Set NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY in dev/.env to take donations.</p>
   }
 
   return (
-    <FundraiserProvider fundraiser={fundraiser} stripe={stripePromise}>
+    <DonationProvider donation={donation} stripe={stripePromise}>
       <PaymentForm {...props} />
-    </FundraiserProvider>
+    </DonationProvider>
   )
 }
 
@@ -50,20 +50,20 @@ function PaymentForm({
   contactFields,
   legend,
   submitButtonLabel,
-}: Omit<Props, 'fundraiser'>) {
-  const { amount, donate, error, frequency, fundraiser, ready, setAmount, setFrequency, status } =
-    useFundraiser()
+}: Omit<Props, 'donation'>) {
+  const { amount, donate, donation, error, frequency, ready, setAmount, setFrequency, status } =
+    useDonation()
   const [data, setData] = useState<Record<string, unknown>>({})
 
-  const amounts = (fundraiser.amounts ?? []).map((option) => option.amount)
+  const amounts = (donation.amounts ?? []).map((option) => option.amount)
 
   // A fixed locale, so the server and the browser format amounts the same way.
   const format = (value: number) =>
-    new Intl.NumberFormat('en-NZ', { currency: fundraiser.currency, style: 'currency' }).format(
+    new Intl.NumberFormat('en-NZ', { currency: donation.currency, style: 'currency' }).format(
       value,
     )
 
-  const frequencies = fundraiser.frequencies ?? ['one-off']
+  const frequencies = donation.frequencies ?? ['one-off']
   const per = { monthly: ' a month', 'one-off': '', yearly: ' a year' }[frequency]
 
   const setValue = (key: string, value: unknown) => setData((prev) => ({ ...prev, [key]: value }))
@@ -85,7 +85,7 @@ function PaymentForm({
       onSubmit={(event) => {
         event.preventDefault()
         // Leaves the page only if the payment method needs it, e.g. 3-D Secure.
-        // If the fundraiser redirects on success, the provider goes there.
+        // If the donation redirects on success, the provider goes there.
         void donate(data)
       }}
     >
@@ -124,13 +124,13 @@ function PaymentForm({
           ))}
         </div>
 
-        {fundraiser.allowCustomAmount !== false && (
+        {donation.allowCustomAmount !== false && (
           <label>
-            Other amount ({fundraiser.currency})
+            Other amount ({donation.currency})
             <input
-              aria-label={`Other amount (${fundraiser.currency})`}
+              aria-label={`Other amount (${donation.currency})`}
               inputMode="decimal"
-              min={fundraiser.minimumAmount ?? undefined}
+              min={donation.minimumAmount ?? undefined}
               onChange={(e) => setAmount(e.target.value ? Number(e.target.value) : undefined)}
               step="any"
               style={fullWidth}

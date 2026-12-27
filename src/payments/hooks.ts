@@ -8,7 +8,7 @@ import { getCollectionSlugs } from '../utils/collection-slugs.js'
 import { addContactTags, tagIDs } from '../utils/contacts.js'
 
 /**
- * Thanks and tags a donor once their payment is recorded: the fundraiser's
+ * Thanks and tags a donor once their payment is recorded: the donation's
  * tags go on the contact, and its autoresponse is queued.
  *
  * A transaction is only created once Stripe confirms the payment, and this
@@ -16,21 +16,21 @@ import { addContactTags, tagIDs } from '../utils/contacts.js'
  * happen, and a repeated Stripe event (which creates nothing) sends nothing.
  * Failures are logged, never thrown: the payment is recorded either way.
  */
-export const createDonationFollowUpHook = (
+export const createPaymentFollowUpHook = (
   pluginConfig: PaymentsPluginConfig,
 ): CollectionAfterChangeHook => {
   const slugs = getCollectionSlugs(pluginConfig)
   const queueAutoresponse = createSendAutoresponseHook(
     pluginConfig,
-    getActionDefinitions(pluginConfig).fundraisers,
+    getActionDefinitions(pluginConfig).donations,
   )
 
   return async (args) => {
     const { doc, operation, req } = args
-    const fundraiserId = relationID(doc.fundraiser)
+    const donationId = relationID(doc.donation)
 
-    // Renewals of a recurring donation don't thank or tag again.
-    if (operation !== 'create' || !fundraiserId || doc.initialTransaction) {
+    // Renewals of a subscription don't thank or tag again.
+    if (operation !== 'create' || !donationId || doc.initialTransaction) {
       return doc
     }
 
@@ -38,23 +38,23 @@ export const createDonationFollowUpHook = (
 
     if (contactId) {
       try {
-        const fundraiser = await req.payload.findByID({
-          id: fundraiserId,
-          collection: slugs.fundraisers,
+        const donation = await req.payload.findByID({
+          id: donationId,
+          collection: slugs.donations,
           depth: 0,
           overrideAccess: true,
           req,
         })
 
-        const added = await addContactTags(req, slugs.contacts, contactId, tagIDs(fundraiser))
+        const added = await addContactTags(req, slugs.contacts, contactId, tagIDs(donation))
 
         if (added.length) {
-          req.payload.logger.info(`Applied ${added.length} fundraiser tags to contact ${contactId}`)
+          req.payload.logger.info(`Applied ${added.length} donation tags to contact ${contactId}`)
         }
       } catch (error) {
         req.payload.logger.error(
           { err: error, transaction: doc.id },
-          `Fundraiser tags not applied to contact ${contactId}`,
+          `Donation tags not applied to contact ${contactId}`,
         )
       }
     }

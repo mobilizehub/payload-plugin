@@ -10,8 +10,8 @@ import { tenantData, tenantOf } from '../utils/tenant.js'
 import { isFrequency } from './frequencies.js'
 import {
   contactFromMetadata,
+  DONATION_METADATA_KEY,
   FREQUENCY_METADATA_KEY,
-  FUNDRAISER_METADATA_KEY,
   tenantFromMetadata,
 } from './metadata.js'
 import { getStripe } from './stripe/client.js'
@@ -24,7 +24,7 @@ type Transaction = {
   activity?: { timestamp: string; type: string }[] | null
   contact?: unknown
   data?: unknown
-  fundraiser?: unknown
+  donation?: unknown
   id: number | string
   paidUntil?: null | string
 } & Record<string, unknown>
@@ -86,11 +86,11 @@ async function createOnce(
 }
 
 /**
- * The contact and fundraiser for a new donation, from the metadata written
+ * The contact and donation for a new payment, from the metadata written
  * when it started. The contact is created or updated by email, exactly as a
  * form submission does, and given the Stripe customer.
  */
-async function donationDetails(
+async function paymentDetails(
   pluginConfig: PaymentsPluginConfig,
   req: PayloadRequest,
   metadata: Record<string, string>,
@@ -101,20 +101,20 @@ async function donationDetails(
   const data = contactFromMetadata(metadata)
   let contactId: number | string | undefined
 
-  // The fundraiser may have been deleted since; the payment is still recorded.
-  const fundraiser = await payload
+  // The donation may have been deleted since; the payment is still recorded.
+  const donation = await payload
     .findByID({
-      id: metadata[FUNDRAISER_METADATA_KEY],
-      collection: slugs.fundraisers,
+      id: metadata[DONATION_METADATA_KEY],
+      collection: slugs.donations,
       depth: 0,
       overrideAccess: true,
       req,
     })
     .catch(() => null)
 
-  // The fundraiser's tenant, or the one written when the donation started if
-  // the fundraiser has gone.
-  const tenantId = tenantOf(pluginConfig, fundraiser) ?? tenantFromMetadata(metadata)
+  // The donation's tenant, or the one written when the payment started if
+  // the donation has gone.
+  const tenantId = tenantOf(pluginConfig, donation) ?? tenantFromMetadata(metadata)
 
   if (typeof data.email === 'string' && data.email) {
     contactId = (
@@ -136,13 +136,13 @@ async function donationDetails(
       })
     }
   } else {
-    payload.logger.warn('Donation has no contact email; recording it without a contact')
+    payload.logger.warn('Payment has no contact email; recording it without a contact')
   }
 
   return {
     contact: contactId,
     data,
-    fundraiser: fundraiser?.id,
+    donation: donation?.id,
     source: 'stripe',
     status: 'succeeded',
     ...tenantData(pluginConfig, tenantId),
@@ -150,21 +150,21 @@ async function donationDetails(
 }
 
 /**
- * Records a one-off donation once Stripe confirms its PaymentIntent.
+ * Records a one-off payment once Stripe confirms its PaymentIntent.
  *
- * PaymentIntents without fundraiser metadata weren't started by a fundraiser
+ * PaymentIntents without donation metadata weren't started by a donation
  * and are ignored. So are a subscription's own PaymentIntents: its invoices
  * record those payments.
  */
-export async function recordDonationPayment(
+export async function recordOneOffPayment(
   pluginConfig: PaymentsPluginConfig,
   req: PayloadRequest,
   paymentIntent: Stripe.PaymentIntent,
 ): Promise<RecordPaymentResult> {
   const { metadata } = paymentIntent
 
-  if (!metadata?.[FUNDRAISER_METADATA_KEY] || metadata[FREQUENCY_METADATA_KEY]) {
-    return { reason: 'not a one-off donation', recorded: false }
+  if (!metadata?.[DONATION_METADATA_KEY] || metadata[FREQUENCY_METADATA_KEY]) {
+    return { reason: 'not a one-off payment', recorded: false }
   }
 
   return createOnce(
@@ -172,7 +172,7 @@ export async function recordDonationPayment(
     req,
     { field: 'stripePaymentIntentId', value: paymentIntent.id },
     async () => ({
-      ...(await donationDetails(pluginConfig, req, metadata, idOf(paymentIntent.customer))),
+      ...(await paymentDetails(pluginConfig, req, metadata, idOf(paymentIntent.customer))),
       activity: [
         {
           type: 'payment_intent.succeeded',
@@ -201,17 +201,17 @@ async function invoicePaymentIntent(
 }
 
 /**
- * Records a payment of a recurring donation once Stripe confirms its invoice.
+ * Records a payment of a subscription once Stripe confirms its invoice.
  *
  * - The first invoice (`subscription_create`) is recorded like a one-off
- *   donation, and also holds the subscription's state: its ID, active, and
+ *   payment, and also holds the subscription's state: its ID, active, and
  *   the end of the period paid for.
  * - Each later invoice is a renewal: its own transaction, linked to the
  *   first, which it moves `paidUntil` forward on and makes active again.
  *
  * Stripe doesn't promise to send events in order. A renewal that arrives
  * before the first payment is recorded throws, so the webhook fails and
- * Stripe sends it again later. Invoices of subscriptions a fundraiser didn't
+ * Stripe sends it again later. Invoices of subscriptions a donation didn't
  * start are ignored.
  */
 export async function recordInvoicePayment(
@@ -226,8 +226,8 @@ export async function recordInvoicePayment(
   const subscriptionId = idOf(subscription?.subscription)
   const frequency = metadata?.[FREQUENCY_METADATA_KEY]
 
-  if (!metadata?.[FUNDRAISER_METADATA_KEY] || !subscriptionId || !isFrequency(frequency)) {
-    return { reason: 'not a recurring donation', recorded: false }
+  if (!metadata?.[DONATION_METADATA_KEY] || !subscriptionId || !isFrequency(frequency)) {
+    return { reason: 'not a subscription payment', recorded: false }
   }
 
   const periodEnd = Math.max(0, ...invoice.lines.data.map((line) => line.period.end))
@@ -247,7 +247,7 @@ export async function recordInvoicePayment(
 
   if (invoice.billing_reason === 'subscription_create') {
     return createOnce(pluginConfig, req, unique, async () => ({
-      ...(await donationDetails(pluginConfig, req, metadata, idOf(invoice.customer))),
+      ...(await paymentDetails(pluginConfig, req, metadata, idOf(invoice.customer))),
       ...(await payment()),
       paidUntil,
       stripeSubscriptionId: subscriptionId,
@@ -274,7 +274,7 @@ export async function recordInvoicePayment(
     ...(await payment()),
     contact: relationID(first.contact),
     data: first.data,
-    fundraiser: relationID(first.fundraiser),
+    donation: relationID(first.donation),
     initialTransaction: first.id,
     source: 'stripe',
     status: 'succeeded',

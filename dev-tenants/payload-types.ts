@@ -165,7 +165,7 @@ export type LexicalNodes_A61051A9 =
       | 'letterSubmissions'
       | 'letters'
       | 'transactions'
-      | 'fundraisers'
+      | 'donations'
       | 'payload-kv'
       | 'payload-jobs'
       | 'payload-locked-documents'
@@ -212,7 +212,7 @@ export interface Config {
     letterSubmissions: LetterSubmission;
     letters: Letter;
     transactions: Transaction;
-    fundraisers: Fundraiser;
+    donations: Donation;
     'payload-kv': PayloadKv;
     'payload-jobs': PayloadJob;
     'payload-locked-documents': PayloadLockedDocument;
@@ -239,8 +239,8 @@ export interface Config {
     letters: {
       letterSubmissions: 'letterSubmissions';
     };
-    fundraisers: {
-      donations: 'transactions';
+    donations: {
+      transactions: 'transactions';
     };
   };
   collectionsSelect: {
@@ -260,7 +260,7 @@ export interface Config {
     letterSubmissions: LetterSubmissionsSelect<false> | LetterSubmissionsSelect<true>;
     letters: LettersSelect<false> | LettersSelect<true>;
     transactions: TransactionsSelect<false> | TransactionsSelect<true>;
-    fundraisers: FundraisersSelect<false> | FundraisersSelect<true>;
+    donations: DonationsSelect<false> | DonationsSelect<true>;
     'payload-kv': PayloadKvSelect<false> | PayloadKvSelect<true>;
     'payload-jobs': PayloadJobsSelect<false> | PayloadJobsSelect<true>;
     'payload-locked-documents': PayloadLockedDocumentsSelect<false> | PayloadLockedDocumentsSelect<true>;
@@ -1341,7 +1341,7 @@ export interface Transaction {
   status: 'succeeded' | 'refunded';
   source: 'stripe' | 'manual';
   contact?: (number | null) | Contact;
-  fundraiser?: (number | null) | Fundraiser;
+  donation?: (number | null) | Donation;
   amountRefunded?: number | null;
   stripePaymentIntentId?: string | null;
   stripeInvoiceId?: string | null;
@@ -1370,9 +1370,9 @@ export interface Transaction {
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "fundraisers".
+ * via the `definition` "donations".
  */
-export interface Fundraiser {
+export interface Donation {
   id: number;
   tenant?: (number | null) | Tenant;
   name: string;
@@ -1437,7 +1437,7 @@ export interface Fundraiser {
     previewText?: string | null;
     content?: LexicalRichText<LexicalNodes_A61051A9> | null;
   };
-  donations?: {
+  transactions?: {
     docs?: (number | Transaction)[];
     hasNextPage?: boolean;
     totalDocs?: number;
@@ -1662,8 +1662,8 @@ export interface PayloadLockedDocument {
         value: number | Transaction;
       } | null)
     | ({
-        relationTo: 'fundraisers';
-        value: number | Fundraiser;
+        relationTo: 'donations';
+        value: number | Donation;
       } | null);
   globalSlug?: string | null;
   user: {
@@ -2380,7 +2380,7 @@ export interface TransactionsSelect<T extends boolean = true> {
   status?: T;
   source?: T;
   contact?: T;
-  fundraiser?: T;
+  donation?: T;
   amountRefunded?: T;
   stripePaymentIntentId?: T;
   stripeInvoiceId?: T;
@@ -2401,9 +2401,9 @@ export interface TransactionsSelect<T extends boolean = true> {
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "fundraisers_select".
+ * via the `definition` "donations_select".
  */
-export interface FundraisersSelect<T extends boolean = true> {
+export interface DonationsSelect<T extends boolean = true> {
   tenant?: T;
   name?: T;
   status?: T;
@@ -2534,7 +2534,7 @@ export interface FundraisersSelect<T extends boolean = true> {
         previewText?: T;
         content?: T;
       };
-  donations?: T;
+  transactions?: T;
   createdBy?: T;
   updatedBy?: T;
   updatedAt?: T;
@@ -2704,7 +2704,7 @@ export interface CollectionQueryWidget {
       | 'petitions'
       | 'letters'
       | 'transactions'
-      | 'fundraisers';
+      | 'donations';
     where?:
       | {
           [k: string]: unknown;
@@ -2740,7 +2740,7 @@ export interface ActivityWidget {
           | 'petitions'
           | 'letters'
           | 'transactions'
-          | 'fundraisers'
+          | 'donations'
         )[]
       | null;
   };
@@ -2801,7 +2801,7 @@ export interface TaskSendEmail {
  */
 export interface TaskSendAutoresponse {
   input: {
-    action: 'forms' | 'petitions' | 'letters' | 'fundraisers';
+    action: 'forms' | 'petitions' | 'letters' | 'donations';
     submissionId:
       | {
           [k: string]: unknown;

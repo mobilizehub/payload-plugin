@@ -6,21 +6,21 @@ import {
   elementsAmount,
   initialAmount,
   pageWithoutReturnParams,
-  payDonation,
+  pay,
   returnStatus,
-} from './fundraiser.js'
+} from './donation.js'
 
 describe('elementsAmount', () => {
-  const fundraiser = { id: 1, currency: 'NZD', currencyDecimals: 2 }
+  const donation = { id: 1, currency: 'NZD', currencyDecimals: 2 }
 
   it("converts the amount to the currency's smallest unit", () => {
-    expect(elementsAmount(fundraiser, 25)).toBe(2500)
-    expect(elementsAmount({ ...fundraiser, currency: 'JPY', currencyDecimals: 0 }, 500)).toBe(500)
+    expect(elementsAmount(donation, 25)).toBe(2500)
+    expect(elementsAmount({ ...donation, currency: 'JPY', currencyDecimals: 0 }, 500)).toBe(500)
   })
 
   it('never passes Elements a zero amount', () => {
-    expect(elementsAmount(fundraiser, 0)).toBe(1)
-    expect(elementsAmount(fundraiser, undefined)).toBe(1)
+    expect(elementsAmount(donation, 0)).toBe(1)
+    expect(elementsAmount(donation, undefined)).toBe(1)
   })
 })
 
@@ -47,7 +47,7 @@ describe('returnStatus', () => {
   })
 })
 
-describe('payDonation', () => {
+describe('pay', () => {
   const started = {
     clientSecret: 'pi_1_secret_a',
     confirmation: { type: 'message' as const, message: 'Thanks' },
@@ -59,10 +59,10 @@ describe('payDonation', () => {
 
   const options = {
     elements: { submit } as unknown as StripeElements,
-    returnUrl: 'https://example.org/fundraisers/give',
+    returnUrl: 'https://example.org/donations/give',
     stripe: { confirmPayment } as unknown as Stripe,
   }
-  const donation = { amount: 25, data: { email: 'a@example.com' }, fundraiserId: 1 }
+  const payment = { amount: 25, data: { email: 'a@example.com' }, donationId: 1 }
 
   beforeEach(() => {
     vi.stubGlobal('fetch', fetchMock)
@@ -75,43 +75,43 @@ describe('payDonation', () => {
     vi.unstubAllGlobals()
   })
 
-  it('checks the details, starts the donation, then confirms it on the page', async () => {
-    await expect(payDonation({ ...donation, ...options })).resolves.toEqual({
-      donation: started,
+  it('checks the details, starts the payment, then confirms it on the page', async () => {
+    await expect(pay({ ...payment, ...options })).resolves.toEqual({
       ok: true,
+      payment: started,
       status: 'succeeded',
     })
 
     expect(fetchMock).toHaveBeenCalledWith(
-      '/api/fundraisers.createDonation',
-      expect.objectContaining({ body: JSON.stringify(donation), method: 'POST' }),
+      '/api/donations.createPayment',
+      expect.objectContaining({ body: JSON.stringify(payment), method: 'POST' }),
     )
     expect(confirmPayment).toHaveBeenCalledWith({
       clientSecret: 'pi_1_secret_a',
-      confirmParams: { return_url: 'https://example.org/fundraisers/give' },
+      confirmParams: { return_url: 'https://example.org/donations/give' },
       elements: options.elements,
       redirect: 'if_required',
     })
   })
 
-  it("doesn't start a donation when the payment details are incomplete", async () => {
+  it("doesn't start a payment when the payment details are incomplete", async () => {
     submit.mockResolvedValue({ error: { message: 'Your card number is incomplete.' } })
 
-    await expect(payDonation({ ...donation, ...options })).resolves.toEqual({
+    await expect(pay({ ...payment, ...options })).resolves.toEqual({
       message: 'Your card number is incomplete.',
       ok: false,
     })
     expect(fetchMock).not.toHaveBeenCalled()
   })
 
-  it('carries the donation on a decline, and retries the same PaymentIntent', async () => {
+  it('carries the payment on a decline, and retries the same PaymentIntent', async () => {
     confirmPayment.mockResolvedValueOnce({ error: { message: 'Your card was declined.' } })
 
-    const declined = await payDonation({ ...donation, ...options })
+    const declined = await pay({ ...payment, ...options })
 
-    expect(declined).toEqual({ donation: started, message: 'Your card was declined.', ok: false })
+    expect(declined).toEqual({ message: 'Your card was declined.', ok: false, payment: started })
 
-    await payDonation({ ...donation, ...options, previous: started })
+    await pay({ ...payment, ...options, previous: started })
 
     expect(fetchMock).toHaveBeenCalledTimes(1)
     expect(confirmPayment.mock.calls[1]?.[0]).toMatchObject({ clientSecret: 'pi_1_secret_a' })
@@ -120,10 +120,10 @@ describe('payDonation', () => {
 
 describe('initialAmount', () => {
   it("starts at the default, or else the first suggested amount", () => {
-    const fundraiser = { id: 1, amounts: [{ amount: 10 }, { amount: 25 }], currency: 'NZD' }
+    const donation = { id: 1, amounts: [{ amount: 10 }, { amount: 25 }], currency: 'NZD' }
 
-    expect(initialAmount({ ...fundraiser, defaultAmount: 25 })).toBe(25)
-    expect(initialAmount(fundraiser)).toBe(10)
-    expect(initialAmount({ ...fundraiser, amounts: [] })).toBeUndefined()
+    expect(initialAmount({ ...donation, defaultAmount: 25 })).toBe(25)
+    expect(initialAmount(donation)).toBe(10)
+    expect(initialAmount({ ...donation, amounts: [] })).toBeUndefined()
   })
 })

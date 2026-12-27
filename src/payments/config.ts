@@ -6,9 +6,9 @@ import type { MobilizehubPluginConfig, PaymentsConfig } from '../types/index.js'
 export type PaymentsPluginConfig = { payments: PaymentsConfig } & MobilizehubPluginConfig
 
 /**
- * Fundraisers are on whenever payments are, unless turned off.
+ * Donations are on whenever payments are, unless turned off.
  */
-export const fundraisersEnabled = ({
+export const donationsEnabled = ({
   payments,
 }: Pick<MobilizehubPluginConfig, 'payments'>): boolean =>
-  Boolean(payments) && payments?.fundraisers !== false
+  Boolean(payments) && payments?.donations !== false

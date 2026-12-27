@@ -377,10 +377,10 @@ async function seedLetters(payload: Payload, tags: TagIds) {
   })
 }
 
-async function seedFundraisers(payload: Payload, tags: TagIds) {
-  await seedIfEmpty(payload, 'fundraisers', async () => {
+async function seedDonations(payload: Payload, tags: TagIds) {
+  await seedIfEmpty(payload, 'donations', async () => {
     await payload.create({
-      collection: 'fundraisers',
+      collection: 'donations',
       data: {
         name: 'Fund the campaign',
         slug: 'fund-the-campaign',
@@ -411,7 +411,7 @@ async function seedFundraisers(payload: Payload, tags: TagIds) {
     })
 
     await payload.create({
-      collection: 'fundraisers',
+      collection: 'donations',
       data: {
         name: 'Monthly donors',
         slug: 'monthly-donors',
@@ -419,13 +419,13 @@ async function seedFundraisers(payload: Payload, tags: TagIds) {
         amounts: [{ amount: 5 }, { amount: 10 }, { amount: 20 }, { amount: 50 }],
         autoresponse,
         confirmationMessage: richText(
-          'Welcome aboard! Your regular gift helps us plan campaigns months ahead.',
+          'Welcome aboard! Your regular donation helps us plan campaigns months ahead.',
         ),
         confirmationType: 'message',
         contactFields: basicContactFields,
         content: richText(
-          'Regular gifts let us plan ahead and keep organisers on the ground all year.',
-          'Contact us to change or cancel your gift.',
+          'Regular donations let us plan ahead and keep organisers on the ground all year.',
+          'Contact us to change or cancel your donation.',
         ),
         currency: 'NZD',
         defaultAmount: 10,
@@ -442,7 +442,7 @@ async function seedFundraisers(payload: Payload, tags: TagIds) {
     })
 
     await payload.create({
-      collection: 'fundraisers',
+      collection: 'donations',
       data: {
         name: 'Renters’ legal fund',
         slug: 'renters-legal-fund',
@@ -468,7 +468,7 @@ async function seedFundraisers(payload: Payload, tags: TagIds) {
     })
 
     await payload.create({
-      collection: 'fundraisers',
+      collection: 'donations',
       data: {
         name: 'Year-end appeal (draft)',
         slug: 'year-end-appeal',
@@ -499,5 +499,5 @@ export const seed = async (payload: Payload) => {
   await seedForms(payload, tags)
   await seedPetitions(payload, tags)
   await seedLetters(payload, tags)
-  await seedFundraisers(payload, tags)
+  await seedDonations(payload, tags)
 }

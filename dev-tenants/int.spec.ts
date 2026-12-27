@@ -439,16 +439,16 @@ describe('multi-tenant broadcasts', () => {
   })
 })
 
-describe('multi-tenant donations', () => {
-  it("records a Stripe donation against the fundraiser's organisation", async () => {
+describe('multi-tenant payments', () => {
+  it("records a Stripe payment against the donation's organisation", async () => {
     const suffix = unique()
     const email = `donor-${suffix}@example.com`
 
-    const fundraiser = await payload.create({
-      collection: 'fundraisers',
+    const donation = await payload.create({
+      collection: 'donations',
       data: {
-        name: `Fundraiser ${suffix}`,
-        slug: `fundraiser-${suffix}`,
+        name: `Donation ${suffix}`,
+        slug: `donation-${suffix}`,
         amounts: [{ amount: 25 }],
         contactFields,
         currency: 'NZD',
@@ -469,7 +469,7 @@ describe('multi-tenant donations', () => {
         currency: 'nzd',
         metadata: {
           contact_email: email,
-          mobilizehub_fundraiser: String(fundraiser.id),
+          mobilizehub_donation: String(donation.id),
           mobilizehub_tenant: JSON.stringify(river.id),
         },
         object: 'payment_intent',

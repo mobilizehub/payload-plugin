@@ -80,7 +80,7 @@ export const tenantData = (
  * from the Local API. A visitor logged in to another organisation (the admin
  * cookie reaches a same-domain frontend), or a job run through
  * `/api/payload-jobs/run`, would otherwise be rejected. These writes take the
- * tenant from the action, fundraiser, broadcast or Stripe event, never from
+ * tenant from the action, donation, broadcast or Stripe event, never from
  * the client, so the user is dropped and the request treated as local.
  */
 export const trustServerRequest = (config: TenantsConfig, req: PayloadRequest): void => {

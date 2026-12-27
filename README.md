@@ -14,7 +14,7 @@ A comprehensive email advocacy and contact management plugin for [Payload CMS](h
 - Forms and form submissions for collecting and managing user responses
 - Petitions with signature goals
 - Letter campaigns that email a contact's letter to a named target, with an editable body
-- Fundraisers that take one-off, monthly and yearly donations through Stripe, with a transactions ledger
+- Donations that take one-off payments and monthly or yearly subscriptions through Stripe, with a transactions ledger
 - Background task processing for scalable email delivery
 - Webhook integration for delivery status tracking (delivered, bounced, opened, clicked)
 - Secure unsubscribe tokens with HMAC-SHA256 signing
@@ -87,8 +87,8 @@ or a full `http://` or `https://` URL. The endpoint returns it unchanged as
 
 ## Payments
 
-Fundraisers take donations through Stripe. They're one-off, monthly or yearly, and paid on your
-page with Stripe's Payment Element. Payments are off until you set `payments`. Install the Stripe
+Donations take payments through Stripe: one-off payments, or monthly and yearly subscriptions, paid
+on your page with Stripe's Payment Element. Payments are off until you set `payments`. Install the Stripe
 packages first:
 
 ```bash
@@ -107,8 +107,8 @@ mobilizehubPlugin({
 })
 ```
 
-`defaultCurrency` picks the currency new fundraisers start with (the first by default), and
-`fundraisers: false` leaves out fundraisers while keeping the transactions ledger. A plain Stripe
+`defaultCurrency` picks the currency new donations start with (the first by default), and
+`donations: false` leaves out donations while keeping the transactions ledger. A plain Stripe
 account works: the plugin creates the customers, products and subscriptions it needs.
 
 ### The webhook
@@ -117,10 +117,10 @@ Nothing is saved in Payload until Stripe confirms a payment, so the webhook is r
 endpoint in the Stripe Dashboard (**Developers → Webhooks**) pointing to
 `https://your-site.com/api/webhooks/stripe`, with these events:
 
-- `payment_intent.succeeded`: one-off donations
-- `invoice.paid`: the first payment and renewals of monthly and yearly donations
+- `payment_intent.succeeded`: one-off payments
+- `invoice.paid`: the first payment and renewals of monthly and yearly subscriptions
 - `charge.refunded`: refunds made in the Stripe Dashboard
-- `customer.subscription.updated` and `customer.subscription.deleted`: recurring donations that
+- `customer.subscription.updated` and `customer.subscription.deleted`: subscriptions that
   lapse or are cancelled
 
 Set `webhookSecret` to the endpoint's signing secret. Locally, forward events with the Stripe CLI
@@ -133,12 +133,12 @@ stripe listen \
 ```
 
 When a payment is recorded, the plugin creates or updates the contact, writes a transaction, and
-applies the fundraiser's tags and autoresponse. Refunds and cancellations are made in the Stripe
-Dashboard; donors can't cancel a recurring donation themselves.
+applies the donation's tags and autoresponse. Refunds and cancellations are made in the Stripe
+Dashboard; donors can't cancel a subscription themselves.
 
 ### The donation form
 
-The plugin draws no markup. `FundraiserProvider` wraps Stripe Elements, and `useFundraiser` gives you
+The plugin draws no markup. `DonationProvider` wraps Stripe Elements, and `useDonation` gives you
 the amount, frequency, status and a `donate` function. Render the `PaymentElement` and your own
 fields inside it:
 
@@ -147,21 +147,21 @@ fields inside it:
 
 import { PaymentElement } from '@stripe/react-stripe-js'
 import { loadStripe } from '@stripe/stripe-js'
-import { FundraiserProvider, useFundraiser } from '@mobilizehub/payload-plugin/stripe'
+import { DonationProvider, useDonation } from '@mobilizehub/payload-plugin/stripe'
 import { useState } from 'react'
 
 const stripePromise = loadStripe(process.env.NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY!)
 
-export function Donate({ fundraiser }) {
+export function Donate({ donation }) {
   return (
-    <FundraiserProvider fundraiser={fundraiser} stripe={stripePromise}>
+    <DonationProvider donation={donation} stripe={stripePromise}>
       <DonateForm />
-    </FundraiserProvider>
+    </DonationProvider>
   )
 }
 
 function DonateForm() {
-  const { donate, error, status } = useFundraiser()
+  const { donate, error, status } = useDonation()
   const [email, setEmail] = useState('')
 
   if (status === 'succeeded') return <p>Thank you!</p>
@@ -183,8 +183,8 @@ function DonateForm() {
 }
 ```
 
-`donate` calls `POST /api/fundraisers.createDonation` and confirms the payment on the page. Pass the
-published fundraiser document as `fundraiser`. `dev/app/(app)/_components/DonateForm.tsx` is a full
+`donate` calls `POST /api/donations.createPayment` and confirms the payment on the page. Pass the
+published donation document as `donation`. `dev/app/(app)/_components/DonateForm.tsx` is a full
 example.
 
 ## Multiple organisations
@@ -225,11 +225,11 @@ With `tenants` on:
   `tenantField` option to do the same for your own collections.
 - **Contacts** belong to one organisation. The same email in two organisations is two contacts, and
   each organisation's actions, donations and broadcasts only touch its own.
-- **Submissions, donations and emails** take their organisation from the petition, form, letter,
-  fundraiser or broadcast they belong to, never from the request.
+- **Submissions, payments and emails** take their organisation from the petition, form, letter,
+  donation or broadcast they belong to, never from the request.
 - **Broadcasts** only go to their organisation's contacts, and the broadcast endpoints respect the
   logged-in user's access, so nobody can send another organisation's broadcast.
-- **Payments** still go to one Stripe account. Each donation is recorded against its fundraiser's
+- **Payments** still go to one Stripe account. Each payment is recorded against its donation's
   organisation.
 
 Your frontend routes by organisation: find the tenant from the URL, then look documents up within

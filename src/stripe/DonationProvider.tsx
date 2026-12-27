@@ -6,24 +6,24 @@ import { Elements, useElements, useStripe } from '@stripe/react-stripe-js'
 import React, { createContext, useContext, useEffect, useRef, useState } from 'react'
 
 import type { Frequency } from '../payments/frequencies.js'
-import type { CreatedDonation } from '../react/donate.js'
-import type { DonationStatus, FundraiserDetails } from './fundraiser.js'
+import type { CreatedPayment } from '../react/donate.js'
+import type { DonationDetails, PaymentStatus } from './donation.js'
 
-import { donationAmountError } from '../payments/amount.js'
+import { checkDonationAmount } from '../payments/amount.js'
 import {
   currencyOf,
   elementsAmount,
   initialAmount,
   initialFrequency,
   pageWithoutReturnParams,
-  payDonation,
+  pay,
   returnStatus,
-} from './fundraiser.js'
+} from './donation.js'
 
-export type FundraiserContextValue = {
+export type DonationContextValue = {
   /**
    * The amount chosen, in normal units (25 is $25). Undefined until one is
-   * chosen, if the fundraiser has no default.
+   * chosen, if the donation has no default.
    */
   amount: number | undefined
   /**
@@ -32,22 +32,22 @@ export type FundraiserContextValue = {
    */
   amountError: null | string
   /**
-   * Checks the amount and payment details, starts the donation and confirms
+   * Checks the amount and payment details, starts the payment and confirms
    * it. After a decline, calling it again with the same details retries the
    * same payment. Follow the outcome with `status`.
    *
-   * @param data - The contact's details from the fundraiser's contact fields
+   * @param data - The contact's details from the donation's contact fields
    */
   donate: (data: Record<string, unknown>) => Promise<void>
+  donation: DonationDetails
   /**
    * A message fit to show the contact, when `status` is 'failed'.
    */
   error: null | string
   /**
-   * How often the contact gives, one of the fundraiser's frequencies.
+   * How often the contact gives, one of the donation's frequencies.
    */
   frequency: Frequency
-  fundraiser: FundraiserDetails
   /**
    * Whether Stripe.js and Elements have loaded.
    */
@@ -61,14 +61,14 @@ export type FundraiserContextValue = {
    * - 'processing': paid with a method that clears later, such as a bank debit
    * - 'failed': declined or not allowed; see `error`. The contact can try again.
    */
-  status: DonationStatus
+  status: PaymentStatus
 }
 
-const FundraiserContext = createContext<FundraiserContextValue | null>(null)
+const DonationContext = createContext<DonationContextValue | null>(null)
 
-type DonationOptions = {
+type PaymentOptions = {
   /**
-   * Called with the fundraiser's redirect URL once the payment succeeds,
+   * Called with the donation's redirect URL once the payment succeeds,
    * when its confirmation is set to redirect. Defaults to navigating to it.
    */
   navigate?: (url: string) => void
@@ -79,19 +79,19 @@ type DonationOptions = {
   returnUrl?: string
 }
 
-export type FundraiserProviderProps = {
+export type DonationProviderProps = {
   children: React.ReactNode
+  donation: DonationDetails
   /**
    * Extra Elements options, such as `appearance`. The mode, amount and
    * currency are set by the provider.
    */
   elementsOptions?: Omit<StripeElementsOptionsMode, 'amount' | 'currency' | 'mode'>
-  fundraiser: FundraiserDetails
   /**
    * From `loadStripe(publishableKey)`, called once outside render.
    */
   stripe: null | Promise<null | Stripe> | Stripe
-} & DonationOptions
+} & PaymentOptions
 
 const RETURN_FAILED = 'Your payment didn’t go through. Please try again.'
 
@@ -100,13 +100,13 @@ const goTo = (url: string) => {
 }
 
 /**
- * The donation state, inside `<Elements>` so it can use Stripe's hooks.
+ * The payment state, inside `<Elements>` so it can use Stripe's hooks.
  */
-function FundraiserState({
+function DonationState({
   amount,
   children,
+  donation,
   frequency,
-  fundraiser,
   navigate = goTo,
   returnUrl,
   setAmount,
@@ -114,21 +114,21 @@ function FundraiserState({
 }: {
   amount: number | undefined
   children: React.ReactNode
+  donation: DonationDetails
   frequency: Frequency
-  fundraiser: FundraiserDetails
   setAmount: (amount: number | undefined) => void
   setFrequency: (frequency: Frequency) => void
-} & DonationOptions) {
+} & PaymentOptions) {
   const stripe = useStripe()
   const elements = useElements()
-  const [status, setStatus] = useState<DonationStatus>('idle')
+  const [status, setStatus] = useState<PaymentStatus>('idle')
   const [error, setError] = useState<null | string>(null)
-  // A declined donation, so trying again with the same details confirms the
+  // A declined payment, so trying again with the same details confirms the
   // same PaymentIntent, as Stripe recommends.
-  const declined = useRef<{ donation: CreatedDonation; key: string } | null>(null)
+  const declined = useRef<{ key: string; payment: CreatedPayment } | null>(null)
 
   const redirect =
-    fundraiser.confirmationType === 'redirect' && fundraiser.url ? fundraiser.url : undefined
+    donation.confirmationType === 'redirect' && donation.url ? donation.url : undefined
 
   const paid = (paymentStatus: 'processing' | 'succeeded') => {
     setStatus(paymentStatus)
@@ -152,7 +152,7 @@ function FundraiserState({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
-  const amountError = donationAmountError(fundraiser, amount, currencyOf(fundraiser))
+  const amountError = checkDonationAmount(donation, amount, currencyOf(donation))
 
   // A new choice clears a failed attempt; the next one starts afresh.
   const startOver = () => {
@@ -180,19 +180,19 @@ function FundraiserState({
     setStatus('submitting')
 
     try {
-      const args = { amount, data, frequency, fundraiserId: fundraiser.id }
+      const args = { amount, data, donationId: donation.id, frequency }
       const key = JSON.stringify(args)
-      const outcome = await payDonation({
+      const outcome = await pay({
         ...args,
         elements,
-        previous: declined.current?.key === key ? declined.current.donation : undefined,
+        previous: declined.current?.key === key ? declined.current.payment : undefined,
         returnUrl: returnUrl ?? pageWithoutReturnParams(window.location.href),
         stripe,
       })
 
       if (!outcome.ok) {
-        if (outcome.donation) {
-          declined.current = { donation: outcome.donation, key }
+        if (outcome.payment) {
+          declined.current = { key, payment: outcome.payment }
         }
 
         return fail(outcome.message)
@@ -205,13 +205,13 @@ function FundraiserState({
     }
   }
 
-  const value: FundraiserContextValue = {
+  const value: DonationContextValue = {
     amount,
     amountError,
     donate,
+    donation,
     error,
     frequency,
-    fundraiser,
     ready: Boolean(stripe && elements),
     setAmount: (next) => {
       startOver()
@@ -224,27 +224,27 @@ function FundraiserState({
     status,
   }
 
-  return <FundraiserContext.Provider value={value}>{children}</FundraiserContext.Provider>
+  return <DonationContext.Provider value={value}>{children}</DonationContext.Provider>
 }
 
 /**
- * Takes donations to one fundraiser with the Payment Element. It mounts
+ * Takes payments to one donation with the Payment Element. It mounts
  * Stripe's `<Elements>` and keeps its amount and currency in step with the
  * contact's choice, checks the amount, runs the payment, and reads the
  * outcome when Stripe sends the contact back. It renders no markup: read
- * everything with `useFundraiser` and draw the form your way, with Stripe's
+ * everything with `useDonation` and draw the form your way, with Stripe's
  * `<PaymentElement />` inside it.
  *
  * @example
  * ```tsx
  * const stripePromise = loadStripe(process.env.NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY!)
  *
- * <FundraiserProvider fundraiser={fundraiser} stripe={stripePromise}>
+ * <DonationProvider donation={donation} stripe={stripePromise}>
  *   <DonateForm />
- * </FundraiserProvider>
+ * </DonationProvider>
  *
  * function DonateForm() {
- *   const { amount, donate, error, ready, setAmount, status } = useFundraiser()
+ *   const { amount, donate, error, ready, setAmount, status } = useDonation()
  *
  *   if (status === 'succeeded') return <p>Thank you!</p>
  *
@@ -262,52 +262,52 @@ function FundraiserState({
  * }
  * ```
  */
-export function FundraiserProvider({
+export function DonationProvider({
   children,
+  donation,
   elementsOptions,
-  fundraiser,
   navigate,
   returnUrl,
   stripe,
-}: FundraiserProviderProps) {
-  const [amount, setAmount] = useState<number | undefined>(() => initialAmount(fundraiser))
-  const [frequency, setFrequency] = useState<Frequency>(() => initialFrequency(fundraiser))
+}: DonationProviderProps) {
+  const [amount, setAmount] = useState<number | undefined>(() => initialAmount(donation))
+  const [frequency, setFrequency] = useState<Frequency>(() => initialFrequency(donation))
 
   return (
     <Elements
       options={{
         ...elementsOptions,
-        amount: elementsAmount(fundraiser, amount),
-        currency: fundraiser.currency.toLowerCase(),
+        amount: elementsAmount(donation, amount),
+        currency: donation.currency.toLowerCase(),
         mode: frequency === 'one-off' ? 'payment' : 'subscription',
       }}
       stripe={stripe}
     >
-      <FundraiserState
+      <DonationState
         amount={amount}
+        donation={donation}
         frequency={frequency}
-        fundraiser={fundraiser}
         navigate={navigate}
         returnUrl={returnUrl}
         setAmount={setAmount}
         setFrequency={setFrequency}
       >
         {children}
-      </FundraiserState>
+      </DonationState>
     </Elements>
   )
 }
 
 /**
- * Reads the donation state from the nearest `FundraiserProvider`.
+ * Reads the payment state from the nearest `DonationProvider`.
  *
- * @throws Error if there's no `FundraiserProvider` above
+ * @throws Error if there's no `DonationProvider` above
  */
-export function useFundraiser(): FundraiserContextValue {
-  const value = useContext(FundraiserContext)
+export function useDonation(): DonationContextValue {
+  const value = useContext(DonationContext)
 
   if (!value) {
-    throw new Error('useFundraiser must be used inside a FundraiserProvider')
+    throw new Error('useDonation must be used inside a DonationProvider')
   }
 
   return value

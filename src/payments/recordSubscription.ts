@@ -18,7 +18,7 @@ type FirstTransaction = {
 }
 
 /**
- * What a subscription event means for a recurring donation, or undefined if
+ * What a subscription event means for a subscription, or undefined if
  * it doesn't change it.
  *
  * - Deleted: it ended. Stripe's reason `payment_failed` means it lapsed;
@@ -42,11 +42,11 @@ export function subscriptionStatusFor(
 }
 
 /**
- * Follows a recurring donation's subscription when payments fail or the
+ * Follows a subscription when payments fail or the
  * donor stops giving, on the first transaction's `subscriptionStatus`.
  *
  * Stripe doesn't promise to send events in order, so an event older than the
- * last subscription event recorded is ignored. A cancelled donation stays
+ * last subscription event recorded is ignored. A cancelled subscription stays
  * cancelled: Stripe can't restart a cancelled subscription. Subscriptions no
  * transaction knows about are ignored.
  */

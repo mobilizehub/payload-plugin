@@ -1,5 +1,5 @@
 /**
- * How often a donation is given. Monthly and yearly gifts are Stripe
+ * How often a payment is given. Monthly and yearly subscriptions are Stripe
  * subscriptions.
  */
 export type Frequency = 'monthly' | 'one-off' | 'yearly'

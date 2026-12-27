@@ -49,7 +49,7 @@ export const SEED_TENANTS = [
  * - a super admin (`dev@mobilizehub.com` / `test`) who sees every organisation
  * - two organisations, each with an admin (password `test`) who sees only theirs
  * - per organisation: a home page, a tag, a `save-the-park` petition and a
- *   fundraiser
+ *   donation
  */
 export async function seed(payload: Payload) {
   const { totalDocs } = await payload.count({ collection: 'tenants', overrideAccess: true })
@@ -113,7 +113,7 @@ export async function seed(payload: Payload) {
     })
 
     await payload.create({
-      collection: 'fundraisers',
+      collection: 'donations',
       data: {
         name: 'Fund the campaign',
         slug: 'fund-the-campaign',
