@@ -1,5 +1,22 @@
 # @mobilizehub/payload-plugin
 
+## 0.20.0
+
+### Minor Changes
+
+- e54881e: Action pages get a Settings tab for how the action works, ahead of the Form tab: a donation's currency, amounts, frequencies and membership, a letter's recipient email and whether senders can edit it, and every action's tags. The autoresponse moves to its own Autoresponse tab after the Form tab. A donation's payments are listed on a Transactions tab.
+
+  Broadcasts get a Settings tab for the from name, reply to and recipients, which were in the sidebar. A contact's Stripe customer and a donation's Stripe product are in the sidebar. An action's tags and membership are labelled "Tag contacts with" and "Give membership", and a letter's target and email are labelled "Recipient name" and "Recipient email". Field descriptions are removed. Field names are unchanged, but `fields` overrides receive the new layout in `defaultFields`.
+
+- e54881e: Rename fundraisers to donations. A donation takes one-off payments and monthly or yearly subscriptions, following Stripe's terms. This is a breaking change:
+  - The `fundraisers` collection is now `donations`: `payments.fundraisers` is `payments.donations`, `fundraisersOverrides` is `donationsOverrides`, and a transaction's `fundraiser` field is `donation`.
+  - A donation's `donations` join field is now `transactions`.
+  - The endpoint `POST /api/fundraisers.createDonation` is now `POST /api/donations.createPayment`, and takes `donationId` in place of `fundraiserId`.
+  - `FundraiserProvider`, `useFundraiser`, `FundraiserProviderProps` and `FundraiserContextValue` are now `DonationProvider`, `useDonation`, `DonationProviderProps` and `DonationContextValue`, and the provider takes a `donation` prop. `createDonation`, `CreatedDonation`, `DonationArgs` and `DonationStatus` are now `createPayment`, `CreatedPayment`, `PaymentArgs` and `PaymentStatus`. `FundraiserDetails` is now `DonationDetails`.
+  - The Stripe metadata key `mobilizehub_fundraiser` is now `mobilizehub_donation`. Payments and subscriptions started before upgrading aren't recorded, including renewals of existing monthly and yearly subscriptions, unless you rename the key on those subscriptions in Stripe.
+
+- e54881e: Add memberships: a form, petition, letter or donation can name a membership, and the contacts who take the action become members. A member from a monthly or yearly subscription follows its status. Users can add members by hand. Set `memberships: false` to turn them off.
+
 ## 0.19.0
 
 ### Minor Changes
