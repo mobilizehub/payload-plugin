@@ -15,9 +15,9 @@ import { getCollectionSlugs } from '../utils/collection-slugs.js'
 import { generateUnsubscribeToken } from '../utils/unsubscribe-token.js'
 import { generateBroadcastsCollection } from './broadcasts/generateBroadcastsCollection.js'
 import { generateContactsCollection } from './contacts/generateContactsCollection.js'
+import { generateDonationsCollection } from './donations/generateDonationsCollection.js'
 import { generateEmailsCollection } from './emails/generateEmailsCollection.js'
 import { generateFormSubmissionsCollection } from './form-submissions/generateFormSubmissionsCollection.js'
-import { generateFundraisersCollection } from './fundraisers/generateFundraisersCollection.js'
 import { generateTagsCollection } from './tags/generateTagsCollection.js'
 import { generateTransactionsCollection } from './transactions/generateTransactionsCollection.js'
 
@@ -35,11 +35,11 @@ const email = {
 const renamed = {
   broadcastsOverrides: { slug: 'mh-broadcasts' },
   contactsOverrides: { slug: 'mh-contacts' },
+  donationsOverrides: { slug: 'mh-donations' },
   email: () => email,
   emailsOverrides: { slug: 'mh-emails' },
   formsOverrides: { slug: 'mh-forms' },
   formSubmissionsOverrides: { slug: 'mh-form-submissions' },
-  fundraisersOverrides: { slug: 'mh-fundraisers' },
   lettersOverrides: { slug: 'mh-letters' },
   letterSubmissionsOverrides: { slug: 'mh-letter-submissions' },
   payments: {
@@ -145,7 +145,7 @@ describe('collection config', () => {
   })
 })
 
-describe('fundraisers', () => {
+describe('donations', () => {
   const payments = {
     currencies: [
       { code: 'NZD', decimals: 2 },
@@ -153,7 +153,7 @@ describe('fundraisers', () => {
     ],
     stripe: { secretKey: 'sk_test_123' },
   }
-  const collection = generateFundraisersCollection({ email: () => email, payments })
+  const collection = generateDonationsCollection({ email: () => email, payments })
 
   const find = (fields: Field[], name: string): Field | undefined => {
     for (const f of fields) {
@@ -217,7 +217,7 @@ describe('fundraisers', () => {
     )
   })
 
-  it('is added with payments, unless fundraisers are turned off', async () => {
+  it('is added with payments, unless donations are turned off', async () => {
     const slugsFor = async (options: Record<string, unknown>) =>
       (
         await buildConfig({
@@ -229,10 +229,10 @@ describe('fundraisers', () => {
         })
       ).collections.map((c) => c.slug)
 
-    expect(await slugsFor({})).not.toContain('fundraisers')
-    expect(await slugsFor({ payments })).toContain('fundraisers')
-    expect(await slugsFor({ payments: { ...payments, fundraisers: false } })).not.toContain(
-      'fundraisers',
+    expect(await slugsFor({})).not.toContain('donations')
+    expect(await slugsFor({ payments })).toContain('donations')
+    expect(await slugsFor({ payments: { ...payments, donations: false } })).not.toContain(
+      'donations',
     )
   })
 })
@@ -287,15 +287,64 @@ describe('transactions', () => {
         .find((c) => c.slug === 'contacts')
         ?.fields.find((f): f is TabsField => f.type === 'tabs')
         ?.tabs.map((t) => t.label)
+    const slugsOf = (config: Awaited<ReturnType<typeof build>>) =>
+      config.collections.map((c) => c.slug)
 
     const off = await build({ email: () => email })
     const on = await build({ email: () => email, payments })
 
-    expect(off.collections.map((c) => c.slug)).not.toContain('transactions')
+    expect(slugsOf(off)).not.toContain('transactions')
     expect(tabsOf(off)).not.toContain('Transactions')
-    expect(on.collections.map((c) => c.slug)).toContain('transactions')
+    expect(slugsOf(on)).toContain('transactions')
     expect(tabsOf(on)).toContain('Transactions')
   })
+
+  it('adds memberships, members, a Memberships tab and a Membership field on actions unless turned off', async () => {
+    const build = (options: MobilizehubPluginConfig) =>
+      buildConfig({
+        collections: [{ slug: 'users', auth: true, fields: [] }],
+        db: sqliteAdapter({ client: { url: 'file::memory:' } }),
+        editor: lexicalEditor(),
+        plugins: [mobilizehubPlugin(options)],
+        secret: 'test-secret',
+      })
+    const hasMembershipField = (collection: { fields: Field[] } | undefined) =>
+      JSON.stringify(collection?.fields ?? []).includes('"name":"membership"')
+    const hasMemberships = (config: Awaited<ReturnType<typeof build>>) => ({
+      collections: ['memberships', 'members'].every((slug) =>
+        config.collections.some((c) => c.slug === slug),
+      ),
+      fields: ['forms', 'petitions', 'letters'].every((slug) =>
+        hasMembershipField(config.collections.find((c) => c.slug === slug)),
+      ),
+      tab: Boolean(
+        config.collections
+          .find((c) => c.slug === 'contacts')
+          ?.fields.find((f): f is TabsField => f.type === 'tabs')
+          ?.tabs.some((t) => t.label === 'Memberships'),
+      ),
+    })
+
+    // Memberships don't need payments.
+    expect(hasMemberships(await build({ email: () => email }))).toEqual({
+      collections: true,
+      fields: true,
+      tab: true,
+    })
+    expect(
+      hasMembershipField(
+        (await build({ email: () => email, payments })).collections.find(
+          (c) => c.slug === 'donations',
+        ),
+      ),
+    ).toBe(true)
+    expect(hasMemberships(await build({ email: () => email, memberships: false }))).toEqual({
+      collections: false,
+      fields: false,
+      tab: false,
+    })
+  })
+
 })
 
 describe('broadcasts layout', () => {
@@ -317,24 +366,22 @@ describe('broadcasts layout', () => {
     expect(name && 'required' in name && name.required).toBe(true)
   })
 
-  it('puts status, sender and audience in the sidebar', () => {
-    for (const name of [
-      'status',
-      'scheduledAt',
-      'sentAt',
+  it('puts status and dates in the sidebar', () => {
+    for (const name of ['status', 'scheduledAt', 'sentAt']) {
+      expect(position(name)).toBe('sidebar')
+    }
+  })
+
+  it('shows Content, Settings, Preview and Metrics tabs, with sender and recipients in Settings', () => {
+    expect(tabs.map((tab) => tab.label)).toEqual(['Content', 'Settings', 'Preview', 'Metrics'])
+    expect(named(tabs[0]?.fields ?? [])).toEqual(['subject', 'previewText', 'content'])
+    expect(named(tabs[1]?.fields ?? [])).toEqual([
       'fromName',
       'fromAddress',
       'replyTo',
       'to',
       'tags',
-    ]) {
-      expect(position(name)).toBe('sidebar')
-    }
-  })
-
-  it('shows Content, Preview and Metrics tabs, with the email in Content', () => {
-    expect(tabs.map((tab) => tab.label)).toEqual(['Content', 'Preview', 'Metrics'])
-    expect(named(tabs[0]?.fields ?? [])).toEqual(['subject', 'previewText', 'content'])
+    ])
   })
 })
 

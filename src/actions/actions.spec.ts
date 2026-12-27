@@ -107,7 +107,7 @@ describe('redirects', () => {
 })
 
 describe('submission collections', () => {
-  it('keeps letter delivery and the autoresponse when overrides add afterChange hooks', () => {
+  it('keeps letter delivery, the membership and the autoresponse when overrides add afterChange hooks', () => {
     const custom: CollectionAfterChangeHook = ({ doc }) => doc
 
     const collection = generateLetterSubmissionsCollection({
@@ -115,8 +115,8 @@ describe('submission collections', () => {
       letterSubmissionsOverrides: { hooks: { afterChange: [custom] } },
     })
 
-    expect(collection.hooks?.afterChange).toHaveLength(3)
-    expect(collection.hooks?.afterChange?.[2]).toBe(custom)
+    expect(collection.hooks?.afterChange).toHaveLength(4)
+    expect(collection.hooks?.afterChange?.[3]).toBe(custom)
     expect(collection.hooks?.beforeChange).toHaveLength(1)
   })
 })

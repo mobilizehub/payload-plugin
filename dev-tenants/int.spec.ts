@@ -2,9 +2,10 @@ import type { Payload, PayloadHandler, PayloadRequest, SanitizedConfig } from 'p
 
 import configPromise from '@payload-config'
 import { createPayloadRequest, getPayload } from 'payload'
-import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 
 import { signedStripeRequest, stripeEvent } from '../dev/helpers/stripeEvents.js'
+import { getStripe } from '../src/payments/stripe/client.js'
 import { createSendBroadcastsTask } from '../src/tasks/sendBroadcastsTask.js'
 import { createSendEmailTask } from '../src/tasks/sendEmailTask.js'
 import { mobilizehubConfig } from './mobilizehub.config.js'
@@ -439,16 +440,16 @@ describe('multi-tenant broadcasts', () => {
   })
 })
 
-describe('multi-tenant donations', () => {
-  it("records a Stripe donation against the fundraiser's organisation", async () => {
+describe('multi-tenant payments', () => {
+  it("records a Stripe payment against the donation's organisation", async () => {
     const suffix = unique()
     const email = `donor-${suffix}@example.com`
 
-    const fundraiser = await payload.create({
-      collection: 'fundraisers',
+    const donation = await payload.create({
+      collection: 'donations',
       data: {
-        name: `Fundraiser ${suffix}`,
-        slug: `fundraiser-${suffix}`,
+        name: `Donation ${suffix}`,
+        slug: `donation-${suffix}`,
         amounts: [{ amount: 25 }],
         contactFields,
         currency: 'NZD',
@@ -469,7 +470,7 @@ describe('multi-tenant donations', () => {
         currency: 'nzd',
         metadata: {
           contact_email: email,
-          mobilizehub_fundraiser: String(fundraiser.id),
+          mobilizehub_donation: String(donation.id),
           mobilizehub_tenant: JSON.stringify(river.id),
         },
         object: 'payment_intent',
@@ -500,5 +501,95 @@ describe('multi-tenant donations', () => {
 
     expect(contact.email).toBe(email)
     expect(tenantID(contact.tenant)).toBe(river.id)
+  })
+})
+
+describe('multi-tenant memberships', () => {
+  it("makes a monthly donor a member in the donation's organisation", async () => {
+    const suffix = unique()
+    const email = `member-${suffix}@example.com`
+    const subscription = `sub_tenant_${suffix}`
+
+    const membership = await payload.create({
+      collection: 'memberships',
+      data: { name: `Member ${suffix}`, tenant: river.id },
+      overrideAccess: true,
+    })
+    const donation = await payload.create({
+      collection: 'donations',
+      data: {
+        name: `Donation ${suffix}`,
+        slug: `donation-${suffix}`,
+        contactFields,
+        currency: 'NZD',
+        defaultFrequency: 'monthly',
+        frequencies: ['monthly'],
+        membership: membership.id,
+        status: 'published',
+        tenant: river.id,
+      } as never,
+      overrideAccess: true,
+    })
+
+    const stripe = await getStripe(mobilizehubConfig.payments!)
+    const invoicePayments = vi
+      .spyOn(stripe.invoicePayments, 'list')
+      .mockResolvedValue({ data: [] } as never)
+    const now = Math.floor(Date.now() / 1000)
+
+    try {
+      const req = await signedStripeRequest(
+        payload,
+        stripeEvent('invoice.paid', {
+          id: `in_tenant_${suffix}`,
+          amount_paid: 1000,
+          billing_reason: 'subscription_create',
+          created: now,
+          currency: 'nzd',
+          lines: { data: [{ period: { end: now + 30 * 24 * 60 * 60, start: now } }] },
+          object: 'invoice',
+          parent: {
+            type: 'subscription_details',
+            subscription_details: {
+              metadata: {
+                contact_email: email,
+                mobilizehub_donation: String(donation.id),
+                mobilizehub_frequency: 'monthly',
+                mobilizehub_tenant: JSON.stringify(river.id),
+              },
+              subscription,
+            },
+          },
+          status_transitions: { paid_at: now },
+        }),
+      )
+
+      // Stripe's webhook arrives over REST with nobody logged in.
+      req.payloadAPI = 'REST'
+
+      expect((await endpoint('/webhooks/stripe')(req)).status).toBe(200)
+
+      const { docs: contacts } = await payload.find({
+        collection: 'contacts',
+        depth: 0,
+        overrideAccess: true,
+        where: { email: { equals: email } },
+      })
+
+      expect(contacts).toHaveLength(1)
+      expect(tenantID(contacts[0].tenant)).toBe(river.id)
+
+      const { docs: members } = await payload.find({
+        collection: 'members',
+        depth: 0,
+        overrideAccess: true,
+        where: { contact: { equals: contacts[0].id } },
+      })
+
+      expect(members).toMatchObject([{ membership: membership.id, status: 'active' }])
+      expect(tenantID(members[0].tenant)).toBe(river.id)
+    } finally {
+      invoicePayments.mockRestore()
+    }
   })
 })

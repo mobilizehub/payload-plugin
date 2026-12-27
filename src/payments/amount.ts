@@ -1,23 +1,23 @@
 import { hasValidPrecision } from '../helpers/currency.js'
 
 /**
- * The fields of a fundraiser that decide which amounts are allowed.
+ * The fields of a donation that decide which amounts are allowed.
  */
-export type FundraiserAmounts = {
+export type DonationAmounts = {
   allowCustomAmount?: boolean | null
   amounts?: { amount: number }[] | null
   minimumAmount?: null | number
 }
 
 /**
- * Checks a donation amount (in normal units, 25 is $25) against its
- * fundraiser. The server and `FundraiserProvider` both use it, so the form
+ * Checks a payment amount (in normal units, 25 is $25) against its
+ * donation. The server and `DonationProvider` both use it, so the form
  * catches what the server would reject.
  *
  * @returns a message fit to show the contact, or null if the amount is allowed
  */
-export function donationAmountError(
-  fundraiser: FundraiserAmounts,
+export function checkDonationAmount(
+  donation: DonationAmounts,
   amount: number | undefined,
   currency: { code: string; decimals: number },
 ): null | string {
@@ -33,14 +33,14 @@ export function donationAmountError(
     return `Amount has too many decimal places for ${currency.code}`
   }
 
-  const suggested = (fundraiser.amounts ?? []).map((option) => option.amount)
+  const suggested = (donation.amounts ?? []).map((option) => option.amount)
 
-  if (fundraiser.allowCustomAmount === false && !suggested.includes(amount)) {
+  if (donation.allowCustomAmount === false && !suggested.includes(amount)) {
     return 'Amount must be one of the suggested amounts'
   }
 
-  if (amount < (fundraiser.minimumAmount ?? 0)) {
-    return `Amount must be at least ${fundraiser.minimumAmount}`
+  if (amount < (donation.minimumAmount ?? 0)) {
+    return `Amount must be at least ${donation.minimumAmount}`
   }
 
   return null

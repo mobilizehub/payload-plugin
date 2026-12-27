@@ -2,7 +2,7 @@ import type Stripe from 'stripe'
 
 import { describe, expect, it } from 'vitest'
 
-import { donationAmountError } from './amount.js'
+import { checkDonationAmount } from './amount.js'
 import { contactFromMetadata, contactMetadata } from './metadata.js'
 import { subscriptionStatusFor } from './recordSubscription.js'
 
@@ -34,24 +34,24 @@ describe('contact metadata', () => {
   })
 })
 
-describe('donationAmountError', () => {
-  const fundraiser = { allowCustomAmount: true, amounts: [{ amount: 10 }, { amount: 25 }], minimumAmount: 5 }
+describe('checkDonationAmount', () => {
+  const donation = { allowCustomAmount: true, amounts: [{ amount: 10 }, { amount: 25 }], minimumAmount: 5 }
   const nzd = { code: 'NZD', decimals: 2 }
 
   it('allows suggested and custom amounts at or above the minimum', () => {
-    expect(donationAmountError(fundraiser, 25, nzd)).toBeNull()
-    expect(donationAmountError(fundraiser, 7.5, nzd)).toBeNull()
+    expect(checkDonationAmount(donation, 25, nzd)).toBeNull()
+    expect(checkDonationAmount(donation, 7.5, nzd)).toBeNull()
   })
 
   it('explains what is wrong with any other amount', () => {
-    expect(donationAmountError(fundraiser, undefined, nzd)).toBe('Choose an amount')
-    expect(donationAmountError(fundraiser, 0, nzd)).toBe('Amount must be more than zero')
-    expect(donationAmountError(fundraiser, 2, nzd)).toBe('Amount must be at least 5')
-    expect(donationAmountError(fundraiser, 7.505, nzd)).toBe(
+    expect(checkDonationAmount(donation, undefined, nzd)).toBe('Choose an amount')
+    expect(checkDonationAmount(donation, 0, nzd)).toBe('Amount must be more than zero')
+    expect(checkDonationAmount(donation, 2, nzd)).toBe('Amount must be at least 5')
+    expect(checkDonationAmount(donation, 7.505, nzd)).toBe(
       'Amount has too many decimal places for NZD',
     )
-    expect(donationAmountError(fundraiser, 10.5, { code: 'JPY', decimals: 0 })).toMatch(/JPY/)
-    expect(donationAmountError({ ...fundraiser, allowCustomAmount: false }, 30, nzd)).toBe(
+    expect(checkDonationAmount(donation, 10.5, { code: 'JPY', decimals: 0 })).toMatch(/JPY/)
+    expect(checkDonationAmount({ ...donation, allowCustomAmount: false }, 30, nzd)).toBe(
       'Amount must be one of the suggested amounts',
     )
   })

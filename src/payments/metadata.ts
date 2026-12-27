@@ -1,20 +1,20 @@
 import { CONTACT_FIELD_DEFINITIONS } from '../fields/contact-fields.js'
 
 /**
- * The metadata key holding the fundraiser's ID. A PaymentIntent without it
- * wasn't started by a fundraiser, and isn't recorded.
+ * The metadata key holding the donation's ID. A PaymentIntent without it
+ * wasn't started by a donation, and isn't recorded.
  */
-export const FUNDRAISER_METADATA_KEY = 'mobilizehub_fundraiser'
+export const DONATION_METADATA_KEY = 'mobilizehub_donation'
 
 /**
- * The metadata key holding a recurring donation's frequency, on its
- * subscription. One-off donations don't set it.
+ * The metadata key holding a subscription's frequency, on its
+ * subscription. One-off payments don't set it.
  */
 export const FREQUENCY_METADATA_KEY = 'mobilizehub_frequency'
 
 /**
- * The metadata key holding the fundraiser's tenant in a multi-tenant install,
- * so a donation can still be recorded against its tenant if the fundraiser is
+ * The metadata key holding the donation's tenant in a multi-tenant install,
+ * so a payment can still be recorded against its tenant if the donation is
  * deleted before Stripe confirms it. JSON, so numeric and text IDs both come
  * back as they went in.
  */

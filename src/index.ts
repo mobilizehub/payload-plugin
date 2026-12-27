@@ -5,12 +5,14 @@ import type { MobilizehubPluginConfig } from './types/index.js'
 import { createSendAutoresponseTask } from './actions/hooks/sendAutoresponse.js'
 import { generateBroadcastsCollection } from './collections/broadcasts/generateBroadcastsCollection.js'
 import { generateContactsCollection } from './collections/contacts/generateContactsCollection.js'
+import { generateDonationsCollection } from './collections/donations/generateDonationsCollection.js'
 import { generateEmailsCollection } from './collections/emails/generateEmailsCollection.js'
 import { generateFormSubmissionsCollection } from './collections/form-submissions/generateFormSubmissionsCollection.js'
 import { generateFormsCollection } from './collections/forms/generateFormsCollection.js'
-import { generateFundraisersCollection } from './collections/fundraisers/generateFundraisersCollection.js'
 import { generateLetterSubmissionsCollection } from './collections/letter-submissions/generateLetterSubmissionsCollection.js'
 import { generateLettersCollection } from './collections/letters/generateLettersCollection.js'
+import { generateMembersCollection } from './collections/members/generateMembersCollection.js'
+import { generateMembershipsCollection } from './collections/memberships/generateMembershipsCollection.js'
 import { generatePetitionSignaturesCollection } from './collections/petition-signatures/generatePetitionSignaturesCollection.js'
 import { generatePetitionsCollection } from './collections/petitions/generatePetitionsCollection.js'
 import { generateTagsCollection } from './collections/tags/generateTagsCollection.js'
@@ -21,9 +23,9 @@ import {
   broadcastPreviewHandler,
   cancelBroadcastHandler,
 } from './endpoints/broadcastAdminHandlers.js'
+import { donationPaymentHandler } from './endpoints/donationPaymentHandler.js'
 import { emailWebhookHandler } from './endpoints/emailWebhookHandler.js'
 import { formSubmissionHandler } from './endpoints/formSubmissionHandler.js'
-import { fundraiserDonationHandler } from './endpoints/fundraiserDonationHandler.js'
 import { letterSubmissionHandler } from './endpoints/letterSubmissionHandler.js'
 import { petitionSignatureHandler } from './endpoints/petitionSignatureHandler.js'
 import { sendBroadcastHandler } from './endpoints/sendBroadcastHandler.js'
@@ -31,7 +33,8 @@ import { sendTestEmailHandler } from './endpoints/sendTestBroadcastHandler.js'
 import { stripeWebhookHandler } from './endpoints/stripeWebhookHandler.js'
 import { unsubscribeHandler } from './endpoints/unsubscribeHandler.js'
 import { tenantCollectionSlugs } from './helpers/tenants.js'
-import { fundraisersEnabled } from './payments/config.js'
+import { membershipsEnabled } from './memberships/config.js'
+import { donationsEnabled } from './payments/config.js'
 import { createSendBroadcastsTask } from './tasks/sendBroadcastsTask.js'
 import { createSendEmailTask } from './tasks/sendEmailTask.js'
 import { scopeCollectionToTenant, tenantField } from './utils/tenant.js'
@@ -71,8 +74,11 @@ export const mobilizehubPlugin =
       ...(pluginOptions.payments
         ? [generateTransactionsCollection({ ...pluginOptions, payments: pluginOptions.payments })]
         : []),
-      ...(pluginOptions.payments && fundraisersEnabled(pluginOptions)
-        ? [generateFundraisersCollection({ ...pluginOptions, payments: pluginOptions.payments })]
+      ...(pluginOptions.payments && donationsEnabled(pluginOptions)
+        ? [generateDonationsCollection({ ...pluginOptions, payments: pluginOptions.payments })]
+        : []),
+      ...(membershipsEnabled(pluginOptions)
+        ? [generateMembershipsCollection(pluginOptions), generateMembersCollection(pluginOptions)]
         : []),
     ]
 
@@ -159,11 +165,11 @@ export const mobilizehubPlugin =
       })
     }
 
-    if (pluginOptions.payments && fundraisersEnabled(pluginOptions)) {
+    if (pluginOptions.payments && donationsEnabled(pluginOptions)) {
       endpoints.push({
-        handler: fundraiserDonationHandler({ ...pluginOptions, payments: pluginOptions.payments }),
+        handler: donationPaymentHandler({ ...pluginOptions, payments: pluginOptions.payments }),
         method: 'post',
-        path: '/fundraisers.createDonation',
+        path: '/donations.createPayment',
       })
     }
 

@@ -7,7 +7,7 @@ import { getActionDefinitions } from '../../actions/definitions.js'
 import { hasValidPrecision } from '../../helpers/currency.js'
 import { frequencyOptions } from '../../payments/frequencies.js'
 
-type FundraiserData = Partial<{
+type DonationData = Partial<{
   allowCustomAmount: boolean | null
   amounts: { amount?: null | number }[] | null
   currency: null | string
@@ -16,12 +16,12 @@ type FundraiserData = Partial<{
 }>
 
 /**
- * Checks an amount on a fundraiser against the page's currency and
+ * Checks an amount on a donation against the page's currency and
  * minimum. Amounts on the page are in normal units (25 is $25).
  */
 const checkAmount = (
   amount: null | number | undefined,
-  data: FundraiserData | undefined,
+  data: DonationData | undefined,
   payments: PaymentsConfig,
 ): string | true => {
   if (typeof amount !== 'number') {
@@ -44,9 +44,66 @@ const checkAmount = (
 }
 
 /**
- * The fields that set a fundraiser's currency and amounts.
+ * The fields that set a donation's currency, amounts and frequencies.
  */
-export const createFundraiserFields = (payments: PaymentsConfig): Field[] => [
+export const createDonationFields = (payments: PaymentsConfig): Field[] => [
+  {
+    name: 'amounts',
+    type: 'array',
+    fields: [
+      {
+        name: 'amount',
+        type: 'number',
+        min: 0,
+        required: true,
+        validate: (value: null | number | undefined, { data }: { data: DonationData }) =>
+          checkAmount(value, data, payments),
+      },
+    ],
+    label: 'Amounts',
+    labels: { plural: 'Amounts', singular: 'Amount' },
+    validate: (value: unknown, { data }: { data: DonationData }) =>
+      data?.allowCustomAmount === false && !(Array.isArray(value) && value.length)
+        ? 'Add at least one amount, or allow a custom amount'
+        : true,
+  },
+  {
+    type: 'row',
+    fields: [
+      {
+        name: 'defaultAmount',
+        type: 'number',
+        label: 'Default amount',
+        min: 0,
+        validate: (value: null | number | undefined, { data }: { data: DonationData }) => {
+          if (
+            typeof value === 'number' &&
+            data?.allowCustomAmount === false &&
+            !data.amounts?.some(({ amount }) => amount === value)
+          ) {
+            return 'Must be one of the suggested amounts, or allow a custom amount'
+          }
+
+          return checkAmount(value, data, payments)
+        },
+      },
+      {
+        name: 'minimumAmount',
+        type: 'number',
+        defaultValue: 1,
+        label: 'Minimum amount',
+        min: 0,
+        validate: (value: null | number | undefined, { data }: { data: DonationData }) =>
+          checkAmount(value, { ...data, minimumAmount: null }, payments),
+      },
+    ],
+  },
+  {
+    name: 'allowCustomAmount',
+    type: 'checkbox',
+    defaultValue: true,
+    label: 'Allow a custom amount',
+  },
   {
     name: 'currency',
     type: 'select',
@@ -69,63 +126,6 @@ export const createFundraiserFields = (payments: PaymentsConfig): Field[] => [
     virtual: true,
   },
   {
-    name: 'amounts',
-    type: 'array',
-    fields: [
-      {
-        name: 'amount',
-        type: 'number',
-        min: 0,
-        required: true,
-        validate: (value: null | number | undefined, { data }: { data: FundraiserData }) =>
-          checkAmount(value, data, payments),
-      },
-    ],
-    label: 'Suggested amounts',
-    labels: { plural: 'Amounts', singular: 'Amount' },
-    validate: (value: unknown, { data }: { data: FundraiserData }) =>
-      data?.allowCustomAmount === false && !(Array.isArray(value) && value.length)
-        ? 'Add at least one amount, or allow a custom amount'
-        : true,
-  },
-  {
-    type: 'row',
-    fields: [
-      {
-        name: 'defaultAmount',
-        type: 'number',
-        label: 'Default amount',
-        min: 0,
-        validate: (value: null | number | undefined, { data }: { data: FundraiserData }) => {
-          if (
-            typeof value === 'number' &&
-            data?.allowCustomAmount === false &&
-            !data.amounts?.some(({ amount }) => amount === value)
-          ) {
-            return 'Must be one of the suggested amounts, or allow a custom amount'
-          }
-
-          return checkAmount(value, data, payments)
-        },
-      },
-      {
-        name: 'minimumAmount',
-        type: 'number',
-        defaultValue: 1,
-        label: 'Minimum amount',
-        min: 0,
-        validate: (value: null | number | undefined, { data }: { data: FundraiserData }) =>
-          checkAmount(value, { ...data, minimumAmount: null }, payments),
-      },
-    ],
-  },
-  {
-    name: 'allowCustomAmount',
-    type: 'checkbox',
-    defaultValue: true,
-    label: 'Allow a custom amount',
-  },
-  {
     type: 'row',
     fields: [
       {
@@ -142,39 +142,39 @@ export const createFundraiserFields = (payments: PaymentsConfig): Field[] => [
         defaultValue: 'one-off',
         label: 'Default frequency',
         options: frequencyOptions,
-        validate: (value: null | string | undefined, { data }: { data: FundraiserData }) =>
+        validate: (value: null | string | undefined, { data }: { data: DonationData }) =>
           !value || !data?.frequencies || data.frequencies.includes(value)
             ? true
             : 'Must be one of the frequencies',
       },
     ],
   },
-  {
-    // Created the first time someone gives monthly or yearly, so the Stripe
-    // Dashboard groups the page's regular gifts.
-    name: 'stripeProductId',
-    type: 'text',
-    access: { create: () => false, update: () => false },
-    admin: {
-      condition: (data) => Boolean(data?.stripeProductId),
-      position: 'sidebar',
-      readOnly: true,
-    },
-    label: 'Stripe product',
-  },
 ]
 
-export const generateFundraisersCollection = (
+const stripeProductField: Field = {
+  // Created the first time someone gives monthly or yearly, so the Stripe
+  // Dashboard groups the page's regular payments.
+  name: 'stripeProductId',
+  type: 'text',
+  access: { create: () => false, update: () => false },
+  admin: {
+    condition: (data) => Boolean(data?.stripeProductId),
+    readOnly: true,
+  },
+  label: 'Stripe product',
+}
+
+export const generateDonationsCollection = (
   pluginConfig: { payments: PaymentsConfig } & MobilizehubPluginConfig,
 ) =>
   createActionCollection({
-    action: getActionDefinitions(pluginConfig).fundraisers,
-    actionPhrase: 'donate',
+    action: getActionDefinitions(pluginConfig).donations,
     autoresponseRecipient: 'contact',
-    contentFields: createFundraiserFields(pluginConfig.payments),
-    overrides: pluginConfig.fundraisersOverrides,
+    overrides: pluginConfig.donationsOverrides,
     pluginConfig,
-    submissionsField: 'donations',
-    submissionsLabel: 'Donations',
+    settingsFields: createDonationFields(pluginConfig.payments),
+    sidebarFields: [stripeProductField],
+    submissionsField: 'transactions',
+    submissionsLabel: 'Transactions',
     submitButtonLabel: 'Donate',
   })

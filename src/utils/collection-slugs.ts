@@ -10,12 +10,14 @@ export type CollectionSlugOverrides = Partial<
     MobilizehubPluginConfig,
     | 'broadcastsOverrides'
     | 'contactsOverrides'
+    | 'donationsOverrides'
     | 'emailsOverrides'
     | 'formsOverrides'
     | 'formSubmissionsOverrides'
-    | 'fundraisersOverrides'
     | 'lettersOverrides'
     | 'letterSubmissionsOverrides'
+    | 'membershipsOverrides'
+    | 'membersOverrides'
     | 'petitionSignaturesOverrides'
     | 'petitionsOverrides'
     | 'tagsOverrides'
@@ -26,13 +28,15 @@ export type CollectionSlugOverrides = Partial<
 export type CollectionSlugs = {
   broadcasts: CollectionSlug
   contacts: CollectionSlug
+  donations: CollectionSlug
   emails: CollectionSlug
   emailUnsubscribeTokens: CollectionSlug
   forms: CollectionSlug
   formSubmissions: CollectionSlug
-  fundraisers: CollectionSlug
   letters: CollectionSlug
   letterSubmissions: CollectionSlug
+  members: CollectionSlug
+  memberships: CollectionSlug
   petitions: CollectionSlug
   petitionSignatures: CollectionSlug
   tags: CollectionSlug
@@ -50,14 +54,16 @@ export function getCollectionSlugs(config: CollectionSlugOverrides): CollectionS
   return {
     broadcasts: config.broadcastsOverrides?.slug || 'broadcasts',
     contacts: config.contactsOverrides?.slug || 'contacts',
+    donations: config.donationsOverrides?.slug || 'donations',
     emails: config.emailsOverrides?.slug || 'emails',
-    fundraisers: config.fundraisersOverrides?.slug || 'fundraisers',
     // Internal to the plugin, so there's no override for it.
     emailUnsubscribeTokens: 'emailUnsubscribeTokens',
     forms: config.formsOverrides?.slug || 'forms',
     formSubmissions: config.formSubmissionsOverrides?.slug || 'formSubmissions',
     letters: config.lettersOverrides?.slug || 'letters',
     letterSubmissions: config.letterSubmissionsOverrides?.slug || 'letterSubmissions',
+    members: config.membersOverrides?.slug || 'members',
+    memberships: config.membershipsOverrides?.slug || 'memberships',
     petitions: config.petitionsOverrides?.slug || 'petitions',
     petitionSignatures: config.petitionSignaturesOverrides?.slug || 'petitionSignatures',
     tags: config.tagsOverrides?.slug || 'tags',

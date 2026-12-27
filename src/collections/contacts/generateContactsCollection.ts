@@ -5,6 +5,7 @@ import iso from 'i18n-iso-countries'
 import type { MobilizehubPluginConfig } from '../../types/index.js'
 
 import { authenticated } from '../../access/authenticated.js'
+import { membershipsEnabled } from '../../memberships/config.js'
 import { type CollectionSlugOverrides, getCollectionSlugs } from '../../utils/collection-slugs.js'
 
 /**
@@ -38,7 +39,7 @@ const countryOptions = Object.entries(iso.getNames('en', { select: 'official' })
  */
 export const generateContactsCollection = (
   contactsConfig: CollectionSlugOverrides &
-    Pick<MobilizehubPluginConfig, 'letters' | 'payments' | 'petitions'>,
+    Pick<MobilizehubPluginConfig, 'letters' | 'memberships' | 'payments' | 'petitions'>,
 ): CollectionConfig => {
   const slugs = getCollectionSlugs(contactsConfig)
 
@@ -52,6 +53,23 @@ export const generateContactsCollection = (
       hasMany: true,
       relationTo: slugs.tags,
     },
+    ...(contactsConfig.payments
+      ? [
+          {
+            name: 'stripeCustomerId',
+            type: 'text',
+            // Only the plugin sets it, from Stripe.
+            access: { create: () => false, update: () => false },
+            admin: {
+              condition: (data) => Boolean(data?.stripeCustomerId),
+              position: 'sidebar',
+              readOnly: true,
+            },
+            index: true,
+            label: 'Stripe customer',
+          } satisfies Field,
+        ]
+      : []),
     {
       type: 'tabs',
       tabs: [
@@ -123,9 +141,6 @@ export const generateContactsCollection = (
             {
               name: 'formSubmissions',
               type: 'join',
-              admin: {
-                description: 'Forms this contact has submitted.',
-              },
               collection: slugs.formSubmissions,
               label: 'Form submissions',
               on: 'contact',
@@ -135,9 +150,6 @@ export const generateContactsCollection = (
                   {
                     name: 'petitionSignatures',
                     type: 'join',
-                    admin: {
-                      description: 'Petitions this contact has signed.',
-                    },
                     collection: slugs.petitionSignatures,
                     label: 'Petition signatures',
                     on: 'contact',
@@ -149,9 +161,6 @@ export const generateContactsCollection = (
                   {
                     name: 'letterSubmissions',
                     type: 'join',
-                    admin: {
-                      description: 'Letters this contact has sent.',
-                    },
                     collection: slugs.letterSubmissions,
                     label: 'Letter submissions',
                     on: 'contact',
@@ -166,15 +175,6 @@ export const generateContactsCollection = (
               {
                 fields: [
                   {
-                    name: 'stripeCustomerId',
-                    type: 'text',
-                    // Only the plugin sets it, from Stripe.
-                    access: { create: () => false, update: () => false },
-                    admin: { readOnly: true },
-                    index: true,
-                    label: 'Stripe customer',
-                  } satisfies Field,
-                  {
                     name: 'transactions',
                     type: 'join',
                     admin: {
@@ -185,6 +185,22 @@ export const generateContactsCollection = (
                   } satisfies Field,
                 ],
                 label: 'Transactions',
+              },
+            ]
+          : []),
+        ...(membershipsEnabled(contactsConfig)
+          ? [
+              {
+                fields: [
+                  {
+                    name: 'memberships',
+                    type: 'join',
+                    admin: { defaultColumns: ['membership', 'status', 'startedAt', 'endsAt', 'source'] },
+                    collection: slugs.members,
+                    on: 'contact',
+                  } satisfies Field,
+                ],
+                label: 'Memberships',
               },
             ]
           : []),

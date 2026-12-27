@@ -6,7 +6,6 @@ import { getActionDefinitions } from '../../actions/definitions.js'
 export const generatePetitionSignaturesCollection = (pluginConfig: MobilizehubPluginConfig) =>
   createSubmissionsCollection({
     action: getActionDefinitions(pluginConfig).petitions,
-    dataDescription: 'The raw data submitted with the petition signature.',
     defaultColumns: ['id', 'petition', 'contact', 'createdAt'],
     labels: {
       plural: 'Petition signatures',

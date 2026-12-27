@@ -145,11 +145,12 @@ export type Currency = {
 }
 
 /**
- * Payments through Stripe: donations and the transactions they create.
+ * Payments through Stripe: donations, memberships and the transactions they
+ * create.
  */
 export type PaymentsConfig = {
   /**
-   * The currencies fundraisers can choose from.
+   * The currencies donations can choose from.
    */
   currencies: Currency[]
   /**
@@ -157,10 +158,10 @@ export type PaymentsConfig = {
    */
   defaultCurrency?: string
   /**
-   * Set to false to turn off fundraisers.
+   * Set to false to turn off donations.
    * @default true
    */
-  fundraisers?: boolean
+  donations?: boolean
   stripe: {
     /**
      * The account's secret key. `sk_test_` keys use test mode, `sk_live_`
@@ -216,6 +217,10 @@ export type MobilizehubPluginConfig = {
    */
   disabled?: boolean
   /**
+   * Overrides for the donations collection. Only used when payments are on.
+   */
+  donationsOverrides?: CollectionOverride
+  /**
    * Email adapter for sending emails
    */
   email: EmailAdapter
@@ -231,10 +236,6 @@ export type MobilizehubPluginConfig = {
    * Overrides for the form submissions collection
    */
   formSubmissionsOverrides?: CollectionOverride
-  /**
-   * Overrides for the fundraisers collection. Only used when payments are on.
-   */
-  fundraisersOverrides?: CollectionOverride
   /**
    * Letters configuration
    */
@@ -261,6 +262,21 @@ export type MobilizehubPluginConfig = {
    * Overrides for the letter submissions collection
    */
   letterSubmissionsOverrides?: CollectionOverride
+  /**
+   * Set to false to turn off memberships: no memberships or members
+   * collections, and no Membership field on actions.
+   * @default true
+   */
+  memberships?: boolean
+  /**
+   * Overrides for the memberships collection. Only used when memberships are on.
+   */
+  membershipsOverrides?: CollectionOverride
+  /**
+   * Overrides for the members collection, which links contacts to their
+   * memberships. Only used when memberships are on.
+   */
+  membersOverrides?: CollectionOverride
   /**
    * Take donations through Stripe. Payments are off unless
    * this is set. Needs the `stripe` package installed.
@@ -289,7 +305,7 @@ export type MobilizehubPluginConfig = {
    * @default false
    *
    * The plugin scopes everything it does on the server to a tenant: contacts,
-   * submissions, donations, broadcasts and the emails they send. Slugs and tag
+   * submissions, payments, broadcasts and the emails they send. Slugs and tag
    * names become unique within each tenant rather than across the database.
    *
    * The tenant relationship field, admin tenant selector and access control

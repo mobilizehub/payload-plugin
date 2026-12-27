@@ -1,23 +1,23 @@
 import type Stripe from 'stripe'
 
-import { FUNDRAISER_METADATA_KEY } from '../metadata.js'
+import { DONATION_METADATA_KEY } from '../metadata.js'
 
 /**
- * The fundraiser's Stripe Product, which its monthly and yearly gifts
+ * The donation's Stripe Product, which its monthly and yearly subscriptions
  * subscribe against, so the Dashboard groups them by page.
  *
  * Uses the saved Product while Stripe still has it and it's active.
  * Otherwise (none yet, deleted, archived, or saved with the other mode's
  * keys) it creates one named after the page. The caller saves a new ID on
- * the fundraiser.
+ * the donation.
  */
-export async function fundraiserProduct(
+export async function donationProduct(
   stripe: Stripe,
-  fundraiser: { id: number | string; name: string; stripeProductId?: null | string },
+  donation: { id: number | string; name: string; stripeProductId?: null | string },
 ): Promise<{ created: boolean; id: string }> {
-  if (fundraiser.stripeProductId) {
+  if (donation.stripeProductId) {
     try {
-      const product = await stripe.products.retrieve(fundraiser.stripeProductId)
+      const product = await stripe.products.retrieve(donation.stripeProductId)
 
       if (product.active) {
         return { id: product.id, created: false }
@@ -30,8 +30,8 @@ export async function fundraiserProduct(
   }
 
   const product = await stripe.products.create({
-    name: fundraiser.name,
-    metadata: { [FUNDRAISER_METADATA_KEY]: String(fundraiser.id) },
+    name: donation.name,
+    metadata: { [DONATION_METADATA_KEY]: String(donation.id) },
   })
 
   return { id: product.id, created: true }

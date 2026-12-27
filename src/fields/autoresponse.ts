@@ -27,13 +27,8 @@ export const createAutoresponseFields = ({
     {
       name: 'enabled',
       type: 'checkbox',
-      admin: {
-        style: {
-          marginTop: '1.5rem',
-        },
-      },
       defaultValue: false,
-      label: `Automatically send an autoresponse email to the ${recipient}`,
+      label: `Automatically send ${recipient} an email.`,
     },
     {
       name: 'fromName',
@@ -46,7 +41,6 @@ export const createAutoresponseFields = ({
       name: 'fromAddress',
       type: 'text',
       admin: {
-        description: 'The from address is set in the email configuration.',
         readOnly: true,
       },
       defaultValue: ({ req }) => email(req).defaultFromAddress || '',
@@ -72,4 +66,5 @@ export const createAutoresponseFields = ({
       type: 'richText',
     },
   ],
+  label: false,
 })

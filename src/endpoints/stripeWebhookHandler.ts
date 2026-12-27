@@ -3,7 +3,7 @@ import type Stripe from 'stripe'
 
 import type { PaymentsPluginConfig } from '../payments/config.js'
 
-import { recordDonationPayment, recordInvoicePayment } from '../payments/recordPayment.js'
+import { recordInvoicePayment, recordOneOffPayment } from '../payments/recordPayment.js'
 import { recordRefund } from '../payments/recordRefund.js'
 import { recordSubscriptionChange } from '../payments/recordSubscription.js'
 import { getStripe } from '../payments/stripe/client.js'
@@ -52,18 +52,18 @@ export const stripeWebhookHandler =
 
     try {
       if (event.type === 'payment_intent.succeeded') {
-        const result = await recordDonationPayment(pluginConfig, req, event.data.object)
+        const result = await recordOneOffPayment(pluginConfig, req, event.data.object)
 
         logger.info(
           { id: event.id, paymentIntent: event.data.object.id, ...result },
-          result.recorded ? 'Donation recorded' : 'Payment not recorded',
+          result.recorded ? 'Payment recorded' : 'Payment not recorded',
         )
       } else if (event.type === 'invoice.paid') {
         const result = await recordInvoicePayment(pluginConfig, req, event.data.object)
 
         logger.info(
           { id: event.id, invoice: event.data.object.id, ...result },
-          result.recorded ? 'Recurring donation payment recorded' : 'Invoice not recorded',
+          result.recorded ? 'Subscription payment recorded' : 'Invoice not recorded',
         )
       } else if (event.type === 'charge.refunded') {
         const result = await recordRefund(
@@ -91,7 +91,7 @@ export const stripeWebhookHandler =
 
         logger.info(
           { id: event.id, subscription: event.data.object.id, ...result },
-          result.recorded ? 'Recurring donation status recorded' : 'Subscription change not recorded',
+          result.recorded ? 'Subscription status recorded' : 'Subscription change not recorded',
         )
       } else {
         logger.info({ id: event.id, type: event.type }, 'Stripe event ignored')

@@ -165,7 +165,9 @@ export type LexicalNodes_A61051A9 =
       | 'letterSubmissions'
       | 'letters'
       | 'transactions'
-      | 'fundraisers'
+      | 'donations'
+      | 'memberships'
+      | 'members'
       | 'payload-kv'
       | 'payload-jobs'
       | 'payload-locked-documents'
@@ -212,7 +214,9 @@ export interface Config {
     letterSubmissions: LetterSubmission;
     letters: Letter;
     transactions: Transaction;
-    fundraisers: Fundraiser;
+    donations: Donation;
+    memberships: Membership;
+    members: Member;
     'payload-kv': PayloadKv;
     'payload-jobs': PayloadJob;
     'payload-locked-documents': PayloadLockedDocument;
@@ -226,6 +230,7 @@ export interface Config {
       petitionSignatures: 'petitionSignatures';
       letterSubmissions: 'letterSubmissions';
       transactions: 'transactions';
+      memberships: 'members';
     };
     broadcasts: {
       emails: 'emails';
@@ -239,8 +244,11 @@ export interface Config {
     letters: {
       letterSubmissions: 'letterSubmissions';
     };
-    fundraisers: {
-      donations: 'transactions';
+    donations: {
+      transactions: 'transactions';
+    };
+    memberships: {
+      members: 'members';
     };
   };
   collectionsSelect: {
@@ -260,7 +268,9 @@ export interface Config {
     letterSubmissions: LetterSubmissionsSelect<false> | LetterSubmissionsSelect<true>;
     letters: LettersSelect<false> | LettersSelect<true>;
     transactions: TransactionsSelect<false> | TransactionsSelect<true>;
-    fundraisers: FundraisersSelect<false> | FundraisersSelect<true>;
+    donations: DonationsSelect<false> | DonationsSelect<true>;
+    memberships: MembershipsSelect<false> | MembershipsSelect<true>;
+    members: MembersSelect<false> | MembersSelect<true>;
     'payload-kv': PayloadKvSelect<false> | PayloadKvSelect<true>;
     'payload-jobs': PayloadJobsSelect<false> | PayloadJobsSelect<true>;
     'payload-locked-documents': PayloadLockedDocumentsSelect<false> | PayloadLockedDocumentsSelect<true>;
@@ -475,6 +485,7 @@ export interface Contact {
   id: number;
   tenant?: (number | null) | Tenant;
   tags?: (number | Tag)[] | null;
+  stripeCustomerId?: string | null;
   email: string;
   emailOptIn?: boolean | null;
   firstName?: string | null;
@@ -739,33 +750,28 @@ export interface Contact {
         | 'XK'
       )
     | null;
-  /**
-   * Forms this contact has submitted.
-   */
   formSubmissions?: {
     docs?: (number | FormSubmission)[];
     hasNextPage?: boolean;
     totalDocs?: number;
   };
-  /**
-   * Petitions this contact has signed.
-   */
   petitionSignatures?: {
     docs?: (number | PetitionSignature)[];
     hasNextPage?: boolean;
     totalDocs?: number;
   };
-  /**
-   * Letters this contact has sent.
-   */
   letterSubmissions?: {
     docs?: (number | LetterSubmission)[];
     hasNextPage?: boolean;
     totalDocs?: number;
   };
-  stripeCustomerId?: string | null;
   transactions?: {
     docs?: (number | Transaction)[];
+    hasNextPage?: boolean;
+    totalDocs?: number;
+  };
+  memberships?: {
+    docs?: (number | Member)[];
     hasNextPage?: boolean;
     totalDocs?: number;
   };
@@ -814,10 +820,9 @@ export interface Form {
   publishedAt?: string | null;
   headline?: string | null;
   content?: LexicalRichText<LexicalNodes_A61051A9> | null;
+  tags?: (number | Tag)[] | null;
+  membership?: (number | null) | Membership;
   legend?: string | null;
-  /**
-   * Configure the fields to be included in the contact form.
-   */
   contactFields?:
     | (
         | Email
@@ -834,25 +839,12 @@ export interface Form {
       )[]
     | null;
   submitButtonLabel?: string | null;
-  /**
-   * Choose whether to display an on-page message or redirect to a different page after they submit the form.
-   */
   confirmationType?: ('message' | 'redirect') | null;
   confirmationMessage?: LexicalRichText<LexicalNodes_A61051A9> | null;
-  /**
-   * A path on this site, such as /thank-you, or a full URL.
-   */
   url?: string | null;
-  /**
-   * Tag all contacts submitted via this form with these tags.
-   */
-  tags?: (number | Tag)[] | null;
   autoresponse: {
     enabled?: boolean | null;
     fromName: string;
-    /**
-     * The from address is set in the email configuration.
-     */
     fromAddress: string;
     replyTo?: string | null;
     subject?: string | null;
@@ -861,6 +853,156 @@ export interface Form {
   };
   formSubmissions?: {
     docs?: (number | FormSubmission)[];
+    hasNextPage?: boolean;
+    totalDocs?: number;
+  };
+  createdBy?: {
+    relationTo: 'users';
+    value: number | User;
+  } | null;
+  updatedBy?: {
+    relationTo: 'users';
+    value: number | User;
+  } | null;
+  updatedAt: string;
+  createdAt: string;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "memberships".
+ */
+export interface Membership {
+  id: number;
+  tenant?: (number | null) | Tenant;
+  name: string;
+  description?: string | null;
+  members?: {
+    docs?: (number | Member)[];
+    hasNextPage?: boolean;
+    totalDocs?: number;
+  };
+  createdBy?: {
+    relationTo: 'users';
+    value: number | User;
+  } | null;
+  updatedBy?: {
+    relationTo: 'users';
+    value: number | User;
+  } | null;
+  updatedAt: string;
+  createdAt: string;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "members".
+ */
+export interface Member {
+  id: number;
+  tenant?: (number | null) | Tenant;
+  contact: number | Contact;
+  membership: number | Membership;
+  status: 'active' | 'lapsed' | 'cancelled';
+  startedAt?: string | null;
+  endsAt?: string | null;
+  source: 'action' | 'subscription' | 'manual';
+  submission?:
+    | ({
+        relationTo: 'formSubmissions';
+        value: number | FormSubmission;
+      } | null)
+    | ({
+        relationTo: 'petitionSignatures';
+        value: number | PetitionSignature;
+      } | null)
+    | ({
+        relationTo: 'letterSubmissions';
+        value: number | LetterSubmission;
+      } | null)
+    | ({
+        relationTo: 'transactions';
+        value: number | Transaction;
+      } | null);
+  createdBy?: {
+    relationTo: 'users';
+    value: number | User;
+  } | null;
+  updatedBy?: {
+    relationTo: 'users';
+    value: number | User;
+  } | null;
+  updatedAt: string;
+  createdAt: string;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "petitionSignatures".
+ */
+export interface PetitionSignature {
+  id: number;
+  tenant?: (number | null) | Tenant;
+  petition: number | Petition;
+  contact?: (number | null) | Contact;
+  createdAt: string;
+  data?:
+    | {
+        [k: string]: unknown;
+      }
+    | unknown[]
+    | string
+    | number
+    | boolean
+    | null;
+  updatedAt: string;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "petitions".
+ */
+export interface Petition {
+  id: number;
+  tenant?: (number | null) | Tenant;
+  name: string;
+  status?: ('draft' | 'published') | null;
+  slug: string;
+  publishedAt?: string | null;
+  headline?: string | null;
+  content?: LexicalRichText<LexicalNodes_A61051A9> | null;
+  target?: string | null;
+  ask?: string | null;
+  goal?: number | null;
+  tags?: (number | Tag)[] | null;
+  membership?: (number | null) | Membership;
+  legend?: string | null;
+  contactFields?:
+    | (
+        | Email
+        | EmailOptIn
+        | FirstName
+        | LastName
+        | MobileNumber
+        | MobileOptIn
+        | Address
+        | City
+        | State
+        | Zip
+        | Country
+      )[]
+    | null;
+  submitButtonLabel?: string | null;
+  confirmationType?: ('message' | 'redirect') | null;
+  confirmationMessage?: LexicalRichText<LexicalNodes_A61051A9> | null;
+  url?: string | null;
+  autoresponse: {
+    enabled?: boolean | null;
+    fromName: string;
+    fromAddress: string;
+    replyTo?: string | null;
+    subject?: string | null;
+    previewText?: string | null;
+    content?: LexicalRichText<LexicalNodes_A61051A9> | null;
+  };
+  petitionSignatures?: {
+    docs?: (number | PetitionSignature)[];
     hasNextPage?: boolean;
     totalDocs?: number;
   };
@@ -998,116 +1140,6 @@ export interface Country {
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "petitionSignatures".
- */
-export interface PetitionSignature {
-  id: number;
-  tenant?: (number | null) | Tenant;
-  petition: number | Petition;
-  contact?: (number | null) | Contact;
-  createdAt: string;
-  /**
-   * The raw data submitted with the petition signature.
-   */
-  data?:
-    | {
-        [k: string]: unknown;
-      }
-    | unknown[]
-    | string
-    | number
-    | boolean
-    | null;
-  updatedAt: string;
-}
-/**
- * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "petitions".
- */
-export interface Petition {
-  id: number;
-  tenant?: (number | null) | Tenant;
-  name: string;
-  status?: ('draft' | 'published') | null;
-  slug: string;
-  publishedAt?: string | null;
-  headline?: string | null;
-  content?: LexicalRichText<LexicalNodes_A61051A9> | null;
-  /**
-   * The person or organisation the petition is addressed to.
-   */
-  target?: string | null;
-  /**
-   * What the petition is asking for.
-   */
-  ask?: string | null;
-  /**
-   * The number of signatures this petition is aiming for.
-   */
-  goal?: number | null;
-  legend?: string | null;
-  /**
-   * Configure the fields to be included in the contact form.
-   */
-  contactFields?:
-    | (
-        | Email
-        | EmailOptIn
-        | FirstName
-        | LastName
-        | MobileNumber
-        | MobileOptIn
-        | Address
-        | City
-        | State
-        | Zip
-        | Country
-      )[]
-    | null;
-  submitButtonLabel?: string | null;
-  /**
-   * Choose whether to display an on-page message or redirect to a different page after they sign the petition.
-   */
-  confirmationType?: ('message' | 'redirect') | null;
-  confirmationMessage?: LexicalRichText<LexicalNodes_A61051A9> | null;
-  /**
-   * A path on this site, such as /thank-you, or a full URL.
-   */
-  url?: string | null;
-  /**
-   * Tag all contacts who sign this petition with these tags.
-   */
-  tags?: (number | Tag)[] | null;
-  autoresponse: {
-    enabled?: boolean | null;
-    fromName: string;
-    /**
-     * The from address is set in the email configuration.
-     */
-    fromAddress: string;
-    replyTo?: string | null;
-    subject?: string | null;
-    previewText?: string | null;
-    content?: LexicalRichText<LexicalNodes_A61051A9> | null;
-  };
-  petitionSignatures?: {
-    docs?: (number | PetitionSignature)[];
-    hasNextPage?: boolean;
-    totalDocs?: number;
-  };
-  createdBy?: {
-    relationTo: 'users';
-    value: number | User;
-  } | null;
-  updatedBy?: {
-    relationTo: 'users';
-    value: number | User;
-  } | null;
-  updatedAt: string;
-  createdAt: string;
-}
-/**
- * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "letterSubmissions".
  */
 export interface LetterSubmission {
@@ -1117,17 +1149,8 @@ export interface LetterSubmission {
   contact?: (number | null) | Contact;
   createdAt: string;
   subject?: string | null;
-  /**
-   * The final letter text that was sent to the target.
-   */
   body?: string | null;
-  /**
-   * Whether the sender changed the letter template before sending.
-   */
   edited?: boolean | null;
-  /**
-   * The raw data submitted with the letter.
-   */
   data?:
     | {
         [k: string]: unknown;
@@ -1137,9 +1160,6 @@ export interface LetterSubmission {
     | number
     | boolean
     | null;
-  /**
-   * The delivery record for the letter sent to the target.
-   */
   email?: (number | null) | Email1;
   updatedAt: string;
 }
@@ -1156,34 +1176,15 @@ export interface Letter {
   publishedAt?: string | null;
   headline?: string | null;
   content?: LexicalRichText<LexicalNodes_A61051A9> | null;
-  /**
-   * The person or organisation the letter is addressed to.
-   */
   target?: string | null;
-  /**
-   * The email address the letter is sent to.
-   */
-  email: string;
-  /**
-   * The subject of the letter.
-   */
   subject?: string | null;
-  /**
-   * The body of the letter.
-   */
   body?: string | null;
-  /**
-   * Let senders change the subject and body before sending.
-   */
-  editable?: boolean | null;
-  /**
-   * The number of letters this campaign is aiming for.
-   */
   goal?: number | null;
+  email: string;
+  editable?: boolean | null;
+  tags?: (number | Tag)[] | null;
+  membership?: (number | null) | Membership;
   legend?: string | null;
-  /**
-   * Configure the fields to be included in the contact form.
-   */
   contactFields?:
     | (
         | Email
@@ -1200,25 +1201,12 @@ export interface Letter {
       )[]
     | null;
   submitButtonLabel?: string | null;
-  /**
-   * Choose whether to display an on-page message or redirect to a different page after they send the letter.
-   */
   confirmationType?: ('message' | 'redirect') | null;
   confirmationMessage?: LexicalRichText<LexicalNodes_A61051A9> | null;
-  /**
-   * A path on this site, such as /thank-you, or a full URL.
-   */
   url?: string | null;
-  /**
-   * Tag all contacts who send this letter with these tags.
-   */
-  tags?: (number | Tag)[] | null;
   autoresponse: {
     enabled?: boolean | null;
     fromName: string;
-    /**
-     * The from address is set in the email configuration.
-     */
     fromAddress: string;
     replyTo?: string | null;
     subject?: string | null;
@@ -1279,31 +1267,16 @@ export interface Broadcast {
   tenant?: (number | null) | Tenant;
   name: string;
   status?: ('draft' | 'scheduled' | 'sending' | 'sent' | 'cancelled' | 'failed') | null;
-  /**
-   * When the broadcast will start sending.
-   */
   scheduledAt?: string | null;
-  /**
-   * When every email has been queued.
-   */
   sentAt?: string | null;
-  fromName: string;
-  /**
-   * The from address is set in the email configuration.
-   */
-  fromAddress: string;
-  replyTo?: string | null;
-  /**
-   * Choose how to segment the recipients of this broadcast.
-   */
-  to?: ('all' | 'tags') | null;
-  /**
-   * Select one or more tags to send this broadcast to contacts with any of the selected tags who have opted in to receive emails.
-   */
-  tags?: (number | Tag)[] | null;
   subject: string;
   previewText?: string | null;
   content?: LexicalRichText<LexicalNodes_A61051A9> | null;
+  fromName: string;
+  fromAddress: string;
+  replyTo?: string | null;
+  to?: ('all' | 'tags') | null;
+  tags?: (number | Tag)[] | null;
   emails?: {
     docs?: (number | Email1)[];
     hasNextPage?: boolean;
@@ -1312,9 +1285,6 @@ export interface Broadcast {
   meta?: {
     contactsCount?: number | null;
     processedCount?: number | null;
-    /**
-     * Used for cursor-based pagination during batch processing
-     */
     lastProcessedContactId?: string | null;
   };
   createdBy?: {
@@ -1341,7 +1311,7 @@ export interface Transaction {
   status: 'succeeded' | 'refunded';
   source: 'stripe' | 'manual';
   contact?: (number | null) | Contact;
-  fundraiser?: (number | null) | Fundraiser;
+  donation?: (number | null) | Donation;
   amountRefunded?: number | null;
   stripePaymentIntentId?: string | null;
   stripeInvoiceId?: string | null;
@@ -1370,19 +1340,18 @@ export interface Transaction {
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "fundraisers".
+ * via the `definition` "donations".
  */
-export interface Fundraiser {
+export interface Donation {
   id: number;
   tenant?: (number | null) | Tenant;
   name: string;
   status?: ('draft' | 'published') | null;
   slug: string;
   publishedAt?: string | null;
+  stripeProductId?: string | null;
   headline?: string | null;
   content?: LexicalRichText<LexicalNodes_A61051A9> | null;
-  currency: 'NZD';
-  currencyDecimals?: number | null;
   amounts?:
     | {
         amount: number;
@@ -1392,13 +1361,13 @@ export interface Fundraiser {
   defaultAmount?: number | null;
   minimumAmount?: number | null;
   allowCustomAmount?: boolean | null;
+  currency: 'NZD';
+  currencyDecimals?: number | null;
   frequencies: ('one-off' | 'monthly' | 'yearly')[];
   defaultFrequency?: ('one-off' | 'monthly' | 'yearly') | null;
-  stripeProductId?: string | null;
+  tags?: (number | Tag)[] | null;
+  membership?: (number | null) | Membership;
   legend?: string | null;
-  /**
-   * Configure the fields to be included in the contact form.
-   */
   contactFields?:
     | (
         | Email
@@ -1415,29 +1384,19 @@ export interface Fundraiser {
       )[]
     | null;
   submitButtonLabel?: string | null;
-  /**
-   * Choose whether to display an on-page message or redirect to a different page after they donate.
-   */
   confirmationType?: ('message' | 'redirect') | null;
   confirmationMessage?: LexicalRichText<LexicalNodes_A61051A9> | null;
-  /**
-   * A path on this site, such as /thank-you, or a full URL.
-   */
   url?: string | null;
-  tags?: (number | Tag)[] | null;
   autoresponse: {
     enabled?: boolean | null;
     fromName: string;
-    /**
-     * The from address is set in the email configuration.
-     */
     fromAddress: string;
     replyTo?: string | null;
     subject?: string | null;
     previewText?: string | null;
     content?: LexicalRichText<LexicalNodes_A61051A9> | null;
   };
-  donations?: {
+  transactions?: {
     docs?: (number | Transaction)[];
     hasNextPage?: boolean;
     totalDocs?: number;
@@ -1662,8 +1621,16 @@ export interface PayloadLockedDocument {
         value: number | Transaction;
       } | null)
     | ({
-        relationTo: 'fundraisers';
-        value: number | Fundraiser;
+        relationTo: 'donations';
+        value: number | Donation;
+      } | null)
+    | ({
+        relationTo: 'memberships';
+        value: number | Membership;
+      } | null)
+    | ({
+        relationTo: 'members';
+        value: number | Member;
       } | null);
   globalSlug?: string | null;
   user: {
@@ -1848,6 +1815,7 @@ export interface TagsSelect<T extends boolean = true> {
 export interface ContactsSelect<T extends boolean = true> {
   tenant?: T;
   tags?: T;
+  stripeCustomerId?: T;
   email?: T;
   emailOptIn?: T;
   firstName?: T;
@@ -1862,8 +1830,8 @@ export interface ContactsSelect<T extends boolean = true> {
   formSubmissions?: T;
   petitionSignatures?: T;
   letterSubmissions?: T;
-  stripeCustomerId?: T;
   transactions?: T;
+  memberships?: T;
   createdBy?: T;
   updatedBy?: T;
   updatedAt?: T;
@@ -1879,14 +1847,14 @@ export interface BroadcastsSelect<T extends boolean = true> {
   status?: T;
   scheduledAt?: T;
   sentAt?: T;
+  subject?: T;
+  previewText?: T;
+  content?: T;
   fromName?: T;
   fromAddress?: T;
   replyTo?: T;
   to?: T;
   tags?: T;
-  subject?: T;
-  previewText?: T;
-  content?: T;
   emails?: T;
   meta?:
     | T
@@ -1962,6 +1930,8 @@ export interface FormsSelect<T extends boolean = true> {
   publishedAt?: T;
   headline?: T;
   content?: T;
+  tags?: T;
+  membership?: T;
   legend?: T;
   contactFields?:
     | T
@@ -2059,7 +2029,6 @@ export interface FormsSelect<T extends boolean = true> {
   confirmationType?: T;
   confirmationMessage?: T;
   url?: T;
-  tags?: T;
   autoresponse?:
     | T
     | {
@@ -2104,6 +2073,8 @@ export interface PetitionsSelect<T extends boolean = true> {
   target?: T;
   ask?: T;
   goal?: T;
+  tags?: T;
+  membership?: T;
   legend?: T;
   contactFields?:
     | T
@@ -2201,7 +2172,6 @@ export interface PetitionsSelect<T extends boolean = true> {
   confirmationType?: T;
   confirmationMessage?: T;
   url?: T;
-  tags?: T;
   autoresponse?:
     | T
     | {
@@ -2248,11 +2218,13 @@ export interface LettersSelect<T extends boolean = true> {
   headline?: T;
   content?: T;
   target?: T;
-  email?: T;
   subject?: T;
   body?: T;
-  editable?: T;
   goal?: T;
+  email?: T;
+  editable?: T;
+  tags?: T;
+  membership?: T;
   legend?: T;
   contactFields?:
     | T
@@ -2350,7 +2322,6 @@ export interface LettersSelect<T extends boolean = true> {
   confirmationType?: T;
   confirmationMessage?: T;
   url?: T;
-  tags?: T;
   autoresponse?:
     | T
     | {
@@ -2380,7 +2351,7 @@ export interface TransactionsSelect<T extends boolean = true> {
   status?: T;
   source?: T;
   contact?: T;
-  fundraiser?: T;
+  donation?: T;
   amountRefunded?: T;
   stripePaymentIntentId?: T;
   stripeInvoiceId?: T;
@@ -2401,18 +2372,17 @@ export interface TransactionsSelect<T extends boolean = true> {
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "fundraisers_select".
+ * via the `definition` "donations_select".
  */
-export interface FundraisersSelect<T extends boolean = true> {
+export interface DonationsSelect<T extends boolean = true> {
   tenant?: T;
   name?: T;
   status?: T;
   slug?: T;
   publishedAt?: T;
+  stripeProductId?: T;
   headline?: T;
   content?: T;
-  currency?: T;
-  currencyDecimals?: T;
   amounts?:
     | T
     | {
@@ -2422,9 +2392,12 @@ export interface FundraisersSelect<T extends boolean = true> {
   defaultAmount?: T;
   minimumAmount?: T;
   allowCustomAmount?: T;
+  currency?: T;
+  currencyDecimals?: T;
   frequencies?: T;
   defaultFrequency?: T;
-  stripeProductId?: T;
+  tags?: T;
+  membership?: T;
   legend?: T;
   contactFields?:
     | T
@@ -2522,7 +2495,6 @@ export interface FundraisersSelect<T extends boolean = true> {
   confirmationType?: T;
   confirmationMessage?: T;
   url?: T;
-  tags?: T;
   autoresponse?:
     | T
     | {
@@ -2534,7 +2506,39 @@ export interface FundraisersSelect<T extends boolean = true> {
         previewText?: T;
         content?: T;
       };
-  donations?: T;
+  transactions?: T;
+  createdBy?: T;
+  updatedBy?: T;
+  updatedAt?: T;
+  createdAt?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "memberships_select".
+ */
+export interface MembershipsSelect<T extends boolean = true> {
+  tenant?: T;
+  name?: T;
+  description?: T;
+  members?: T;
+  createdBy?: T;
+  updatedBy?: T;
+  updatedAt?: T;
+  createdAt?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "members_select".
+ */
+export interface MembersSelect<T extends boolean = true> {
+  tenant?: T;
+  contact?: T;
+  membership?: T;
+  status?: T;
+  startedAt?: T;
+  endsAt?: T;
+  source?: T;
+  submission?: T;
   createdBy?: T;
   updatedBy?: T;
   updatedAt?: T;
@@ -2704,7 +2708,9 @@ export interface CollectionQueryWidget {
       | 'petitions'
       | 'letters'
       | 'transactions'
-      | 'fundraisers';
+      | 'donations'
+      | 'memberships'
+      | 'members';
     where?:
       | {
           [k: string]: unknown;
@@ -2740,7 +2746,9 @@ export interface ActivityWidget {
           | 'petitions'
           | 'letters'
           | 'transactions'
-          | 'fundraisers'
+          | 'donations'
+          | 'memberships'
+          | 'members'
         )[]
       | null;
   };
@@ -2801,7 +2809,7 @@ export interface TaskSendEmail {
  */
 export interface TaskSendAutoresponse {
   input: {
-    action: 'forms' | 'petitions' | 'letters' | 'fundraisers';
+    action: 'forms' | 'petitions' | 'letters' | 'donations';
     submissionId:
       | {
           [k: string]: unknown;

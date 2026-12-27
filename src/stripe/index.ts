@@ -1,3 +1,3 @@
-export type { DonationStatus, FundraiserDetails } from './fundraiser.js'
-export { FundraiserProvider, useFundraiser } from './FundraiserProvider.js'
-export type { FundraiserContextValue, FundraiserProviderProps } from './FundraiserProvider.js'
+export type { DonationDetails, PaymentStatus } from './donation.js'
+export { DonationProvider, useDonation } from './DonationProvider.js'
+export type { DonationContextValue, DonationProviderProps } from './DonationProvider.js'

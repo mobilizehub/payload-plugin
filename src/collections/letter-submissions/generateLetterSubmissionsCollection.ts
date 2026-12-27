@@ -9,7 +9,6 @@ export const generateLetterSubmissionsCollection = (pluginConfig: MobilizehubPlu
   createSubmissionsCollection({
     action: getActionDefinitions(pluginConfig).letters,
     afterChange: [createDeliverLetterHook(pluginConfig)],
-    dataDescription: 'The raw data submitted with the letter.',
     defaultColumns: ['id', 'letter', 'contact', 'createdAt'],
     extraFields: [
       {
@@ -23,7 +22,6 @@ export const generateLetterSubmissionsCollection = (pluginConfig: MobilizehubPlu
         name: 'body',
         type: 'textarea',
         admin: {
-          description: 'The final letter text that was sent to the target.',
           readOnly: true,
         },
       },
@@ -31,9 +29,9 @@ export const generateLetterSubmissionsCollection = (pluginConfig: MobilizehubPlu
         name: 'edited',
         type: 'checkbox',
         admin: {
-          description: 'Whether the sender changed the letter template before sending.',
           readOnly: true,
         },
+        label: 'Edited by sender',
       },
     ],
     fieldsAfterData: [
@@ -41,9 +39,9 @@ export const generateLetterSubmissionsCollection = (pluginConfig: MobilizehubPlu
         name: 'email',
         type: 'relationship',
         admin: {
-          description: 'The delivery record for the letter sent to the target.',
           readOnly: true,
         },
+        label: 'Sent email',
         relationTo: getCollectionSlugs(pluginConfig).emails,
       },
     ],
